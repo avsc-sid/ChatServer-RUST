@@ -1,0 +1,46 @@
+body {
+	margin: 30px auto;
+	background-color: #000;
+	color: #fff;
+	font-size: 18px;
+	font-family: sans-serif;
+	max-width: 650px;
+	text-align: justify;
+}
+
+h1, h2, h3 {
+	line-height: 1.2;
+}
+
+hr {
+	border-color: #fff;
+}
+
+a:link {
+	color: dodgerblue;
+	text-decoration: none;
+}
+
+a:hover {
+	color: cyan;
+}
+
+a:visited {
+	color: hotpink;
+}
+
+img {
+	max-width: 600px;
+}
+
+@media only screen and (max-width: 768px) {
+	body {
+		max-width: 90%;
+		margin: 25px;
+		font-size: 16px;
+	}
+
+	img {
+		max-width: 95%;
+	}		
+}
