@@ -1,9 +1,11 @@
-[default]
+[debug]
 address = "127.0.0.1"
 port = 8888
 log = "normal"
+max_blocking = 32
 
 [release]
 address = "0.0.0.0"
 port = 8888
 log = "critical"
+max_blocking = 96
