@@ -12,10 +12,10 @@ async fn index() -> Result<NamedFile, std::io::Error> {
 #[rocket::main]
 async fn main() -> Result<(), rocket::Error> {
     rocket::build()
-    .mount("/", routes![index])
-    .mount("/", FileServer::from("static"))
-    .ignite().await?
-    .launch().await?;
+        .mount("/", routes![index])
+        .mount("/", FileServer::from("static"))
+        .ignite().await?
+        .launch().await?;
 
     Ok(())
 }

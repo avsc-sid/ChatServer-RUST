@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title id="title-block">SkyChat alpha 0.0.1</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link id="statusDot" rel="icon" type="image/x-icon" href="logo.png">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+      <ul id="messages" style="list-style-type:none;">
+        <br><br><br><br><br><br><br><br><br><br>
+        <br><br><br><br><br><br><br><br><br><br>
+        <br><br><br><br><br><br><br><br><br><br>
+        <br><br><br><br><br><br><br><br><br><br>
+        <br><br><br><br><br><br><br><br><br><br>
+      </ul><br><br>
+      <form id="form" style="width:100%;bottom:0;position:fixed" action="">
+        <!--<input display="none" style="left:-5000px" autocomplete="false"></input>-->
+        <input onclick="setTimeout(_=>{window.scrollTo(0,document.body.scrollHeight)},500)" id="message" autocomplete="off" placeholder="Enter a message"><button id="send">Send</button>
+      </form>
+      <form id="form2" style="width:100%;bottom:43px;position:fixed" action="">
+        <div id="auto"><button onclick="autofill()">Autofill</button><input id="autoselected" type="checkbox"></input></div>
+        <input id="username" placeholder="Username"></input> <input id="passcode" type="password" width="100px" placeholder="Passcode"></input> <button id="auth" onclick="connect()">Connecting...</button></button><button onclick="reconnect()">Reconnect</button><br>
+      </form>
+    <script src="socket.io/socket.io.js"></script>
+    <script src="format.js"></script>
+    <script>
+      String.prototype.hashCode=function(){let h=0;if(this.length==0){return h}for(let i=0;i<this.length;i++){let c=this.charCodeAt(i);h=((h<<5)-h)+c;h=h&h}return h} //replace with better string->int hash later
+      let socket=io(),
+        messageCount=0,
+        versionNumber=" alpha 0.0.1",
+        title=document.getElementById("title-block"),
+        username=document.getElementById("username"),
+        passcode=document.getElementById("passcode"),
+        message=document.getElementById("message"),
+        authButton=document.getElementById("auth"),
+        sendButton=document.getElementById("send"),
+        messages=document.getElementById("messages"),
+        form=document.getElementById("form"),
+        form2=document.getElementById("form2"),
+        status=document.getElementById("statusDot"),
+        autofilltoggle=document.getElementById("autoselected"),
+        otherfocus=0,
+        messageList=[],
+        validated=0,
+        autoverify=0,
+        rem=0,
+        lastLivingServer=Date.now(),
+        connected=0,
+        notifs=0,
+        focused=1,
+        calibratedFocus=document.body.scrollHeight-window.scrollY,
+        replyID="",replyName="",savedReply="",deltaX=0
+      const untimeoutloop=_=>{
+        return
+        if(((window.innerWidth<=800)&&(window.innerHeight<=600)))return
+        if(!connected)return
+        socket.emit("iamalive")
+        console.log('pinged server')
+        setTimeout(_=>{untimeoutloop()},1000*5)
+      }
+      window.addEventListener("focus",_=>{
+        focused=1
+        notifs=0
+        status.href="logo.png"
+        title.textContent="SkyChat"+versionNumber
+        if(Date.now()-lastLivingServer>1000*30&&autoverify)reconnect()
+      })
+      window.addEventListener("blur",_=>{
+        focused=0
+      })
+      window.addEventListener("touchstart",e=>{
+        deltaX=e.changedTouches[0].clientX
+      })
+      window.addEventListener("touchend",e=>{
+        if(e.changedTouches[0].clientX-deltaX>50){
+          if(replyID.length){
+            message.placeholder="Replying to "+replyName
+            savedReply=replyID
+          }else{
+            message.placeholder="Enter a message"
+          }
+          replyID=""
+        }
+      })
+      window.addEventListener("mouseup",e=>{
+        if(replyID.length){
+          message.placeholder="Replying to "+replyName
+          message.focus()
+          savedReply=replyID
+        }else{
+          message.placeholder="Enter a message"
+        }
+        replyID=""
+      })
+      username.addEventListener("focus",_=>{otherfocus=1})
+      passcode.addEventListener("focus",_=>{otherfocus=1})
+      username.addEventListener("blur",_=>{otherfocus=0})
+      passcode.addEventListener("blur",_=>{otherfocus=0})
+      message.addEventListener("focus",_=>{otherfocus=0})
+      const reconnect=_=>{
+        socket.disconnect()
+        authButton.textContent="Connecting..."
+        socket=io()
+        setupConnection()
+      }
+      document.body.addEventListener("keydown",e=>{
+        if(otherfocus)return
+        message.focus()
+      })
+      window.scrollTo(0,document.body.scrollHeight)
+      setupConnection=_=>{
+        socket.on("connect",_=>{
+          connected=1
+          console.log('connected')
+          untimeoutloop()
+          authButton.textContent="Verify"
+          if(autoverify)connect()
+          socket.on("authAccepted",_=>{
+            localStorage.setItem("username",username.value)
+            localStorage.setItem("password",passcode.value)
+            authButton.textContent="Verified"
+            validated=Date.now()
+            message.focus()
+            window.scrollTo(0,document.body.scrollHeight)
+            setTimeout(_=>{window.scrollTo(0,document.body.scrollHeight)},1000)
+            calibratedFocus=document.body.scrollHeight-window.scrollY
+            document.getElementById('auto').style.display='none'
+            autoverify=1
+            //passcode.style.display="none"
+          })
+          socket.on("relayedMessage",m=>{
+            postMessage(m)
+          })
+          socket.on("iamalsoalive",_=>{lastLivingServer=Date.now();console.log('server was alive at',formatDate(Date.now()))})
+          socket.on('disconnect',_=>{
+            console.log('disconnected')
+            connected=0
+          })
+        })
+      }
+      setupConnection()
+      const connect=_=>{
+        if(authButton.textContent=="Verified"){
+          //if(passcode.style.display=="none")passcode.style.display="inline-block"
+          //else passcode.style.display="none"
+          return
+        }
+        socket.emit("auth",{username:username.value,hashedPasscode:passcode.value.hashCode()})
+      }
+      const autofill=_=>{
+        let e=localStorage.getItem("username")
+        if(e){
+          username.value=e
+          passcode.value=localStorage.getItem("password")
+          connect()
+        }
+      }
+      form.addEventListener('submit', function(e){
+        window.scrollTo(0, document.body.scrollHeight)
+        messageList=messageList.slice(Math.max(0,messageList.length-(((window.innerWidth<=800)&&(window.innerHeight<=600))?20:50)),messageList.length)
+        calibratedFocus=document.body.scrollHeight-window.scrollY
+        e.preventDefault()
+        message.placeholder="Enter a message"
+        rem=0
+        send()
+      })
+      form2.addEventListener('submit', function(e){
+        username.value=formatName(username.value)
+        e.preventDefault()
+        send()
+      })
+      autofilltoggle.checked=(localStorage.getItem("autofilltoggle")=="true")
+      if(autofilltoggle.checked)autofill()
+      autofilltoggle.addEventListener('click',function(e){
+        localStorage.setItem("autofilltoggle",autofilltoggle.checked.toString())
+      })
+      if(document.body.scrollHeight-window.scrollY<calibratedFocus+40)window.scrollTo(0, document.body.scrollHeight)
+      const send=_=>{
+        if(message.value.length){
+          addMessage({name:username.value,id:username.value+socket.id+":"+messageCount.toString(),message:format(message.value),timestamp:Date.now(),color:"#999"})
+          composeHTML()
+          /*
+          let a=`<li id="${username.value+socket.id+":"+messageCount.toString()}" timestamp="${Date.now()}"><font color="#999">${username.value}</font><font color="#DDD">: ${format(message.value)}</font></li>`
+          messages.innerHTML+=a
+          */
+          window.scrollTo(0, document.body.scrollHeight)
+          let a=0
+          if(savedReply){
+            console.log('reply detected')
+            a=messageList.filter(x=>x.id==savedReply)
+            if(a.length){
+              let rt=a[0].message
+              rt=rt.split("</font></span>  ")
+              if(rt.length>1)rt=rt[1]
+              else rt=rt[0]
+              a={message:rt,timestamp:a[0].timestamp,color:a[0].color,name:a[0].name}
+            }
+          }
+          socket.emit("relayMessage",{message:message.value,name:username.value,timestamp:Date.now(),id:username.value+socket.id+":"+messageCount.toString(),reply:a})
+          messageCount++
+          savedReply=""
+          message.value=""
+        }
+      }
+      const postMessage=m=>{
+        let a=messageList.filter(x=>x.id==m.id)
+        if(a.length){
+          a[0].message=format(m.message)
+          a[0].color=m.color
+          composeHTML()
+        }else{
+          addMessage({name:m.name,id:m.id,message:format(m.message),timestamp:m.timestamp,color:m.color})
+          if(!focused){
+            if(m.message.toLowerCase().includes("@"+formatName(username.value).toLowerCase())||m.message.includes(formatName(username.value)+"</font>"))notifs++
+            title.textContent="("+notifs+") SkyChat "+versionNumber
+            status.href="logo-notif.png"
+          }
+          composeHTML()
+        }
+        if(document.body.scrollHeight-window.scrollY<calibratedFocus+600||Date.now()-validated<3000)window.scrollTo(0, document.body.scrollHeight)
+      }
+
+      const loadMoreMessages=_=>{
+         message.focus()
+        socket.emit("loadMoreMessages",messageList[0].timestamp)
+      }
+      const addMessage=m=>{
+        for(let i=messageList.length-1;i>-1;i--){
+          if(messageList[i].timestamp<m.timestamp){
+            messageList.splice(i+1,0,m)
+            return
+          }
+        }
+        messageList.splice(0,0,m)
+      }
+      const composeHTML=_=>{
+        let b=0
+        if(messages.innerHTML=="")b=1
+        let a=`
+        <br><br><br><br><br><br><br><br><br><br>
+        <br><br><br><br><br><br><br><br><br><br>
+        <br><br><br><br><br><br><br><br><br><br>
+        <br><br><br><br><br><br><br><br><br><br>
+        <br><br><br><br><br><br><br><br><br><br>
+        <button style="font-size:25px" onclick="loadMoreMessages()">Load more messages</button><br><br>` //ignore this its bc im bad at css so idk how to indent things n stuff bad html pactice tbh
+        messages.innerHTML=a
+        for(let i=0;i<messageList.length;i++){
+          a=document.createElement("li")
+          a.id=messageList[i].id
+          let c=messageList[i].message
+          let namething=formatName(messageList[i].name)
+          if(namething==formatName(username.value))namething="<u>"+namething+"</u>"
+          c=c.replaceAll('@'+formatName(username.value).toLowerCase(),`</font><font color="#eed49f"><span style="background-color:#55F;padding:2px;border-radius:5px">@​${formatName(username.value).toLowerCase()}</span></font><font color="#cad3f5">`)
+          a.innerHTML=`<font color="#b8c0e0"><button style="font-size:15px" onmousedown="replyID='${messageList[i].id}';replyName='${messageList[i].name}'" ontouchstart="replyID='${messageList[i].id}';replyName='${messageList[i].name}'">${formatDate(messageList[i].timestamp)}</button> </font><font color="${messageList[i].color}">${namething}</font><font color="#cad3f5">: ${c}</font>`
+          messages.appendChild(a)
+        }
+        messages.innerHTML+="<br>"
+        if(document.body.scrollHeight-window.scrollY<calibratedFocus+40||b)window.scrollTo(0, document.body.scrollHeight)
+      }
+    </script>
+  </body>
+</html>
