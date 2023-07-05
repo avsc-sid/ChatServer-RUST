@@ -11,3 +11,6 @@ port = 8888
 log = "critical"
 max_blocking = 96
 ident = "SkyClan"
+
+[default.databases.main]
+url = "main.sqlite"
