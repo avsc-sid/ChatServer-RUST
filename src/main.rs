@@ -2,32 +2,58 @@
 
 #[macro_use] extern crate rocket;
 
-use rocket::fs::{NamedFile, FileServer};
+use rocket::{fs::{NamedFile, FileServer}, serde::{Deserialize, Serialize, json::Json}, http::Status};
+use rocket::error::Error as RocketError;
 use rocket_db_pools::{sqlx, Database, Connection};
 
 #[derive(Database)]
 #[database("main")]
 struct Chat(sqlx::SqlitePool);
 
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(crate = "rocket::serde")]
+struct Auth {
+    id: String,
+    user: String,
+    pswd: String
+}
+
 #[get("/")]
-async fn index() -> Result<NamedFile, std::io::Error> {
+async fn index() -> std::result::Result<NamedFile, std::io::Error> {
     NamedFile::open("static/index.html").await
 }
 
-#[post("/auth/<user>/<pswd>")]
-async fn auth(mut db: Connection<Chat>, user: &str, pswd: &str) -> Result<(), std::io::Error> {
-    let values = sqlx::query!("SELECT username, password FROM user WHERE id = ?",
-        user);
+#[post("/chat/auth", data = "<auth>")]
+async fn auth(mut db: Connection<Chat>, auth: Json<Auth>) -> Result<String, Status> {
+    let values = sqlx::query!(
+        "SELECT username, password FROM user WHERE id = ?",
+        auth.id)
+        .fetch_optional(&mut *db)
+        .await;
 
-    Ok(())
+    match values {
+        Ok(record) => match record {
+            Some(r) => {
+                let (user, pswd) = (r.username, r.password);
+
+                if auth.user != user || auth.pswd != pswd {
+                    return Err(Status::Forbidden);
+                }
+
+                Ok("".to_string())
+            },
+            None => Err(Status::NotFound)
+        },
+        Err(_) => Err(Status::InternalServerError)
+    }
 }
 
 #[rocket::main]
-async fn main() -> Result<(), rocket::Error> {
+async fn main() -> Result<(), RocketError> {
 
     rocket::build()
         .attach(Chat::init())
-        .mount("/", routes![index, auth])
+        .mount("/", routes![index])
         .mount("/", FileServer::from("static"))
         .ignite().await?
         .launch().await?;
