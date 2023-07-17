@@ -5,6 +5,7 @@
 use rocket::{fs::{NamedFile, FileServer}, serde::{Deserialize, Serialize, json::Json}, http::Status};
 use rocket::error::Error as RocketError;
 use rocket_db_pools::{sqlx, Database, Connection};
+use rand::{distributions::Alphanumeric, Rng};
 
 #[derive(Database)]
 #[database("main")]
@@ -20,11 +21,13 @@ struct Auth {
 
 #[get("/")]
 async fn index() -> std::result::Result<NamedFile, std::io::Error> {
+    // make "/" an alias for "/index.html"
     NamedFile::open("static/index.html").await
 }
 
 #[post("/chat/auth", data = "<auth>")]
 async fn auth(mut db: Connection<Chat>, auth: Json<Auth>) -> Result<String, Status> {
+    // query the database for the values
     let values = sqlx::query!(
         "SELECT username, password FROM user WHERE id = ?",
         auth.id)
@@ -40,7 +43,12 @@ async fn auth(mut db: Connection<Chat>, auth: Json<Auth>) -> Result<String, Stat
                     return Err(Status::Forbidden);
                 }
 
-                Ok("".to_string())
+                // return a random token
+                Ok(rand::thread_rng()
+                   .sample_iter(&Alphanumeric)
+                   .take(7)
+                   .map(char::from)
+                   .collect())
             },
             None => Err(Status::NotFound)
         },
@@ -50,7 +58,6 @@ async fn auth(mut db: Connection<Chat>, auth: Json<Auth>) -> Result<String, Stat
 
 #[rocket::main]
 async fn main() -> Result<(), RocketError> {
-
     rocket::build()
         .attach(Chat::init())
         .mount("/", routes![index])

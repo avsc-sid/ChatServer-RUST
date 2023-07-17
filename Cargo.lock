@@ -256,6 +256,7 @@ dependencies = [
 name = "collo"
 version = "0.1.0"
 dependencies = [
+ "rand",
  "rocket 0.5.0-rc.3",
  "rocket_anyhow",
  "rocket_db_pools",
