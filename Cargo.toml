@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 rand = "0.8.5"
+ws = { package = "rocket_ws", version ="=0.1.0-rc.3" }
 
 [dependencies.rocket]
 git = "https://github.com/SergioBenitez/Rocket"
