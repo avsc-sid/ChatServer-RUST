@@ -73,6 +73,19 @@ async fn auth(mut db: Connection<Chat>, auth: Json<Auth>) -> Result<String, Stat
     }
 }
 
+// my stupid test script
+#[get("/chat/ws")]
+fn websocket_idk(ws: ws::WebSocket) -> ws::Stream!['static] {
+    ws::Stream! { ws =>
+        for await message in ws {
+            yield "Smoke".into();
+            if message == ws::Message::Text {
+                println!(message);
+            }
+        }
+    }
+}
+
 async fn generate_token() -> String {
     rand::thread_rng()
         .sample_iter(&Alphanumeric)
