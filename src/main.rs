@@ -10,6 +10,19 @@ use rand::{distributions::Alphanumeric, Rng};
 const STATIC_PATH: &str = "static";
 const TOKEN_LEN: usize = 32;
 
+// websocket stuff
+enum ChatRequests {
+    AUTH_ACCEPTED,
+    RELAYED_MESSAGE,
+    BACKTRACE,
+    IS_ALIVE,
+    UPDATE_TO_START,
+    CLIENT_AUTH,
+    CLIENT_RELAY_MESSAGE,
+    CLIENT_JUMP_TO_START,
+    CLIENT_LOAD_MORE_MESSAGES
+}
+
 #[derive(Database)]
 #[database("main")]
 struct Chat(sqlx::SqlitePool);
