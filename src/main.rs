@@ -2,10 +2,13 @@
 
 #[macro_use] extern crate rocket;
 
-use rocket::{fs::{NamedFile, FileServer}, serde::{Deserialize, Serialize, json::Json}, http::Status};
+use rocket::{fs::FileServer, serde::{Deserialize, Serialize, json::Json}, http::Status};
 use rocket::error::Error as RocketError;
 use rocket_db_pools::{sqlx, Database, Connection};
 use rand::{distributions::Alphanumeric, Rng};
+
+const STATIC_PATH: &str = "static";
+const TOKEN_LEN: usize = 32;
 
 #[derive(Database)]
 #[database("main")]
@@ -14,20 +17,14 @@ struct Chat(sqlx::SqlitePool);
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(crate = "rocket::serde")]
 struct Auth {
-    id: String,
+    id: i32,
     user: String,
     pswd: String
 }
 
-#[get("/")]
-async fn index() -> std::result::Result<NamedFile, std::io::Error> {
-    // make "/" an alias for "/index.html"
-    NamedFile::open("static/index.html").await
-}
-
 #[post("/chat/auth", data = "<auth>")]
 async fn auth(mut db: Connection<Chat>, auth: Json<Auth>) -> Result<String, Status> {
-    // query the database for the values
+    // will compare received details with details stored in database
     let values = sqlx::query!(
         "SELECT username, password FROM user WHERE id = ?",
         auth.id)
@@ -43,12 +40,19 @@ async fn auth(mut db: Connection<Chat>, auth: Json<Auth>) -> Result<String, Stat
                     return Err(Status::Forbidden);
                 }
 
-                // return a random token
-                Ok(rand::thread_rng()
-                   .sample_iter(&Alphanumeric)
-                   .take(7)
-                   .map(char::from)
-                   .collect())
+                let token = generate_token().await;
+
+                let sqlx_request = sqlx::query!("INSERT INTO tokens VALUES (?, ?)",
+                    token, auth.id
+                )
+                .execute(&mut *db)
+                .await;
+
+                if sqlx_request.is_err() {
+                    return Err(Status::InternalServerError);
+                }
+
+                Ok(token)
             },
             None => Err(Status::NotFound)
         },
@@ -56,12 +60,20 @@ async fn auth(mut db: Connection<Chat>, auth: Json<Auth>) -> Result<String, Stat
     }
 }
 
+async fn generate_token() -> String {
+    rand::thread_rng()
+        .sample_iter(&Alphanumeric)
+        .take(TOKEN_LEN)
+        .map(char::from)
+        .collect()
+}
+
 #[rocket::main]
 async fn main() -> Result<(), RocketError> {
     rocket::build()
         .attach(Chat::init())
-        .mount("/", routes![index])
-        .mount("/", FileServer::from("static"))
+        .mount("/", routes![auth])
+        .mount("/", FileServer::from(STATIC_PATH))
         .ignite().await?
         .launch().await?;
 
