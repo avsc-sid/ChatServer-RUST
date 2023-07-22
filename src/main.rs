@@ -2,9 +2,13 @@
 
 #[macro_use] extern crate rocket;
 
-use rocket::{fs::FileServer, serde::{Deserialize, Serialize, json::Json}, http::Status};
+mod error;
+use self::error::Error;
+
+use rocket::{fs::FileServer, serde::{Deserialize, Serialize, json::{Json, Value, serde_json::json}}};
 use rocket::error::Error as RocketError;
 use rocket_db_pools::{sqlx, Database, Connection};
+
 use rand::{distributions::Alphanumeric, Rng};
 
 const STATIC_PATH: &str = "static";
@@ -23,40 +27,35 @@ struct Auth {
 }
 
 #[post("/chat/auth", data = "<auth>")]
-async fn auth(mut db: Connection<Chat>, auth: Json<Auth>) -> Result<String, Status> {
+async fn auth(mut db: Connection<Chat>, auth: Json<Auth>) -> Result<Value, Error> {
     // will compare received details with details stored in database
     let values = sqlx::query!(
         "SELECT username, password FROM user WHERE id = ?",
         auth.id)
         .fetch_optional(&mut *db)
-        .await;
+        .await?;
 
-    match values {
-        Ok(record) => match record {
-            Some(r) => {
-                let (user, pswd) = (r.username, r.password);
+    if let Some(record) = values {
+        let (user, pswd) = (record.username, record.password);
 
-                if auth.user != user || auth.pswd != pswd {
-                    return Err(Status::Forbidden);
-                }
+        if auth.user != user || auth.pswd != pswd {
+            return Err(Error::Auth);
+        }
 
-                let token = generate_token().await;
+        let token = generate_token().await;
 
-                let sqlx_request = sqlx::query!("INSERT INTO tokens VALUES (?, ?)",
-                    token, auth.id
-                )
-                .execute(&mut *db)
-                .await;
-
-                if sqlx_request.is_err() {
-                    return Err(Status::InternalServerError);
-                }
-
-                Ok(token)
-            },
-            None => Err(Status::NotFound)
-        },
-        Err(_) => Err(Status::InternalServerError)
+        sqlx::query!("INSERT INTO tokens VALUES (?, ?)",
+            token, auth.id
+        )
+        .execute(&mut *db)
+        .await?;
+        
+        Ok(json!({
+            "status": 200,
+            "token": token
+        }))
+    } else {
+        Err(Error::NotFound)
     }
 }
 
