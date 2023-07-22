@@ -5,9 +5,10 @@ edition = "2021"
 
 [dependencies]
 rand = "0.8.5"
+thiserror = "1.0.44"
 
 [dependencies.rocket]
-git = "https://github.com/SergioBenitez/Rocket"
+git = "https://github.com/SergioBenitez/Rocket.git"
 features = ["json", "tls"]
 
 [dependencies.ws]
@@ -15,12 +16,12 @@ package = "rocket_ws"
 git = "https://github.com/SergioBenitez/Rocket.git/"
 
 [dependencies.sqlx]
-version = "0.6"
+version = "0.6.3"
 default-features = false
 features = ["macros", "offline", "migrate"]
 
 [dependencies.rocket_db_pools]
-git = "https://github.com/SergioBenitez/Rocket"
+git = "https://github.com/SergioBenitez/Rocket.git"
 features = ["sqlx_sqlite"]
 
 [default.databases.sqlite_logs]
