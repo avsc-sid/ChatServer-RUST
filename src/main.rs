@@ -3,16 +3,32 @@
 #[macro_use] extern crate rocket;
 
 mod error;
+use std::time::Duration;
+
 use self::error::Error;
 
-use rocket::{fs::FileServer, serde::{Deserialize, Serialize, json::{Json, Value, serde_json::json}}};
+use rocket::{fs::FileServer, serde::{Deserialize, Serialize, json::{Json, Value, serde_json::json}}, tokio::time};
 use rocket::error::Error as RocketError;
 use rocket_db_pools::{sqlx, Database, Connection};
+use ws::Message::*;
 
 use rand::{distributions::Alphanumeric, Rng};
 
 const STATIC_PATH: &str = "static";
 const TOKEN_LEN: usize = 32;
+
+// websocket stuff
+enum ChatRequests {
+    AuthAccepted,
+    RelayedMessage,
+    Backtrace,
+    IsAlive,
+    UpdateToStart,
+    ClientAuth,
+    ClientRelayMessage,
+    ClientJumpToStart,
+    ClientLoadMoreMessages
+}
 
 #[derive(Database)]
 #[database("main")]
@@ -59,6 +75,33 @@ async fn auth(mut db: Connection<Chat>, auth: Json<Auth>) -> Result<Value, Error
     }
 }
 
+#[get("/chat/ws")]
+fn websocket(ws: ws::WebSocket) -> ws::Stream!['static] {
+    let mut interval = time::interval(Duration::from_millis(50));
+
+    ws::Stream! { ws =>
+
+        // responding to the client
+        for await message in ws {
+            match message? {
+                Text(_) => todo!(),
+                Binary(_) => todo!(),
+                Ping(_) => yield "iamalsoalive".into(),
+                Pong(_) => todo!(),
+                Close(_) => todo!(),
+                Frame(_) => todo!(),
+            }
+        }
+
+        loop {
+            interval.tick().await;
+
+            // for sending msgs to the client
+            todo!()
+        }
+    }
+}
+
 async fn generate_token() -> String {
     rand::thread_rng()
         .sample_iter(&Alphanumeric)
@@ -71,7 +114,7 @@ async fn generate_token() -> String {
 async fn main() -> Result<(), RocketError> {
     rocket::build()
         .attach(Chat::init())
-        .mount("/", routes![auth])
+        .mount("/", routes![auth, websocket])
         .mount("/", FileServer::from(STATIC_PATH))
         .ignite().await?
         .launch().await?;

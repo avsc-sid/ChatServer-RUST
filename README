@@ -1,1 +1,13 @@
-collo is a minimal backend for e2ee chat in C
+# SkyChat backend
+this is the backend for skychat, codename `collo`
+
+## Features 
+these are all todo, but:
+1. bl0ft: the standard encryption chat
+2. bl4ze: the e2e chat
+3. openstreetmap api: so we can organize meetups and stuff
+4. each member has a homepage: so each member can introduce themselves
+5. projects: stuff made for skyclan
+
+## Note
+this is very specific for skyclan's purposes and it is highly unlikely you will ever use this. but the source code is available.
