@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS "tokens" (
 
 CREATE TABLE IF NOT EXISTS "user" (
 	"id"	INTEGER NOT NULL UNIQUE,
-	"username"	TEXT NOT NULL,
+	"username"	TEXT NOT NULL UNIQUE,
 	"color"	INTEGER NOT NULL,
 	"password"	INTEGER NOT NULL,
 	"verified"	INTEGER NOT NULL,
