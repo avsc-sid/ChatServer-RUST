@@ -6,14 +6,20 @@ pub enum Error {
     #[error("Invalid credentials or token")]
     Auth,
 
+    #[error("This username is already taken")]
+    DuplicateUser,
+
+    #[error("Not found")]
+    NotFound,
+
     #[error("Internal server error")]
     Rocket(#[from] rocket::Error),
 
     #[error("Database error")]
     Sql(#[from] sqlx::Error),
 
-    #[error("Not found")]
-    NotFound
+    #[error("User creation not allowed currently")]
+    UserCreation,
 }
 
 impl<'r> Responder<'r, 'r> for Error {
@@ -23,6 +29,12 @@ impl<'r> Responder<'r, 'r> for Error {
                 "status": 403,
                 "error": "Forbidden",
                 "message": "Invalid credentials or token"
+            }),
+
+            Self::DuplicateUser => json!({
+                "status": 403,
+                "error": "Forbidden",
+                "message": "This username is already taken"
             }),
 
             Self::Rocket(_) => json!({
@@ -50,7 +62,13 @@ impl<'r> Responder<'r, 'r> for Error {
                 "status": 404,
                 "error": "Not Found",
                 "message": "Requested resource not available"
-            })
+            }),
+
+            Self::UserCreation => json!({
+                "status": 403,
+                "error": "Forbidden",
+                "message": "User creation not allowed currently"
+            }),
         };
 
         json.respond_to(request)
