@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS "user" (
 	"id"	INTEGER NOT NULL UNIQUE,
 	"username"	TEXT NOT NULL UNIQUE,
 	"color"	INTEGER NOT NULL,
-	"password"	INTEGER NOT NULL,
+	"password"	TEXT NOT NULL,
 	"verified"	INTEGER NOT NULL,
 	"admin"	INTEGER NOT NULL,
 	PRIMARY KEY("id")
