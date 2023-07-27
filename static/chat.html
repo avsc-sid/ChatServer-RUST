@@ -25,23 +25,23 @@
     <script src="/format.js"></script>
     <script src="/sha512.js"></script>
     <script>
-      	const WEBSOCKET_URL = "wss://skyclan.us.to";
+      	const WEBSOCKET_URL = "wss://skyclan.us.to/chat/ws";
       	/* The type of packet sent, according to the server
       	 * TODO: TO BE IMPLEMENTED
 	 * This numeric value will always go before the JSON or other numeric values. 
 	 * Ex: 6{"foo":"bar"} 8283428394 (notice the 8 for CLIENT_LOAD_MORE_MESSAGES first)
 	 */
       	const Server = {
-      	    AUTH_ACCEPTED: 0;
-      	    RELAYED_MESSAGE: 1;
-      	    BACKTRACE: 2;
-      	    IS_ALIVE: 3;
-      	    UPDATE_TO_START: 4;
-      	    CLIENT_AUTH: 5;
-      	    CLIENT_RELAY_MESSAGE: 6;
-      	    CLIENT_JUMP_TO_START: 7;
-      	    CLIENT_LOAD_MORE_MESSAGES: 8;
-      	}
+      	    AUTH_ACCEPTED: 0,
+      	    RELAYED_MESSAGE: 1,
+      	    BACKTRACE: 2,
+      	    IS_ALIVE: 3,
+      	    UPDATE_TO_START: 4,
+      	    CLIENT_AUTH: 5,
+      	    CLIENT_RELAY_MESSAGE: 6,
+      	    CLIENT_JUMP_TO_START: 7,
+      	    CLIENT_LOAD_MORE_MESSAGES: 8
+      	};
 
       	let socket = new WebSocket(WEBSOCKET_URL), // initializing the raw socket
       	    messageCount = 0, // amount of messages
@@ -207,7 +207,8 @@
       	                                        connected = 0
       	                                    })
       	                            }
-      	                        }
+					}
+			}
       	                        setupConnection();
 
       	                        // sending the authorization request
@@ -286,7 +287,7 @@
       	                                    color: "#999"
       	                                });
       	                                composeHTML()
-      	                                /*
+										/*
       	                                let a=`<li id="${username.value+socket.id+":"+messageCount.toString()}" timestamp="${Date.now()}"><font color="#999">${username.value}</font><font color="#DDD">: ${format(message.value)}</font></li>`
       	                                messages.innerHTML+=a
       	                                */
