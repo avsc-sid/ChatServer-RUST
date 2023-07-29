@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+	<h1>Login to skyclan.us.to!</h1>
+	<input id="username" placeholder="Username">
+	<input id="passcode" type="password" placeholder="Passcode">
+	<button id="auth" onclick="requestToken()">Login</button>
+	<p id="failed"></p>
+	<script src="/bcrypt.js"></script>
+	<script>
+		const Request = {
+			AUTH_GET_TOKEN : 0,
+			AUTH_GET_SALT : 1
+		};
+
+		const COOKIE_EXPIRE = 2592000; // 30 days
+
+		// this function requests a token and stores it in cookies.
+		function requestToken() {
+			const username = document.getElementById("username");
+			const password = document.getElementById("password");
+			const failed = document.getElementById("failed");
+			let salt;
+			let hashedPassword;
+			let token;
+			
+			// first obtain the salt from the server to hash with
+			fetch("/chat/auth", { body: `${AUTH_GET_SALT}${username}` })
+				.then(res => res.text())
+				.then(data => salt = data);
+
+			// if there is no salt, quit
+			if (!salt) {
+				failed.textContent("Incorrect username or password");
+				return;
+			}
+
+			// hash password with the salt
+			hashpw(password, salt, hash => {
+				hashedPassword = hash;
+			});
+
+			// obtain the token
+			fetch("/chat/auth", { body: `$(AUTH_GET_TOKEN)$(JSON.stringify({
+				"username" : username
+				"password" : hashedPasscode
+			}))` })
+				.then(res => res.text())
+				.then(data => token = data);
+
+			// if there is no token, quit
+			if (!token) {
+				failed.textContent("Incorrect username or password");
+				return;
+			}
+
+			// set the cookie and return to homepage
+			document.cookie = `token=${token}; max-age=${COOKIE_EXPIRE};`;
+			window.location.href = "/";
+		}
+	</script>
+</html>
