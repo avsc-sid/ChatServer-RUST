@@ -1,29 +1,29 @@
 -- Add migration script here
 PRAGMA foreign_keys = ON;
 
-CREATE TABLE IF NOT EXISTS "messages" (
+CREATE TABLE IF NOT EXISTS "message" (
 	"id"	INTEGER NOT NULL UNIQUE,
 	"author"	INTEGER NOT NULL,
 	"timestamp"	INTEGER NOT NULL,
-	"content"	INTEGER NOT NULL,
-	"repliedTo"	INTEGER,
+	"content"	TEXT NOT NULL,
+	"replied_to"	INTEGER,
 	PRIMARY KEY("id"),
 	FOREIGN KEY("author") REFERENCES "user"("id"),
-	FOREIGN KEY("repliedTo") REFERENCES "messages"("id")
+	FOREIGN KEY("replied_to") REFERENCES "messages"("id")
 );
 
-CREATE TABLE IF NOT EXISTS "pins" (
+CREATE TABLE IF NOT EXISTS "pin" (
 	"msg"	INTEGER NOT NULL UNIQUE,
 	"timestamp"	INTEGER NOT NULL,
 	FOREIGN KEY("msg") REFERENCES "messages"("id") ON DELETE CASCADE,
 	PRIMARY KEY("msg")
 );
 
-CREATE TABLE IF NOT EXISTS "tokens" (
+CREATE TABLE IF NOT EXISTS "token" (
     "token" TEXT NOT NULL UNIQUE,
-    "userid" INTEGER NOT NULL,
+    "user_id" INTEGER NOT NULL,
     PRIMARY KEY("token"),
-    FOREIGN KEY("userid") REFERENCES "user"("id") ON DELETE CASCADE
+    FOREIGN KEY("user_id") REFERENCES "user"("id") ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS "user" (
