@@ -18,7 +18,8 @@ pub enum ChatRequests {
     ClientAuth,
     ClientRelayMessage,
     ClientJumpToStart,
-    ClientLoadMoreMessages
+    ClientLoadMoreMessages,
+    None
 }
 
 impl FromStr for ChatRequests {
@@ -26,21 +27,27 @@ impl FromStr for ChatRequests {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         if let Some(c) = s.chars().next() {
-            return match c {
-                '0' => Ok(Self::AuthAccepted),
-                '1' => Ok(Self::RelayedMessage),
-                '2' => Ok(Self::Backtrace),
-                '3' => Ok(Self::IsAlive),
-                '4' => Ok(Self::UpdateToStart),
-                '5' => Ok(Self::ClientAuth),
-                '6' => Ok(Self::ClientRelayMessage),
-                '7' => Ok(Self::ClientJumpToStart),
-                '8' => Ok(Self::ClientLoadMoreMessages),
-                _ => Err(())
-            };
+            return Ok(Self::from(c));
         }
 
         Err(())
+    }
+}
+
+impl From<char> for ChatRequests {
+    fn from(value: char) -> Self {
+        match value {
+            '0' => Self::AuthAccepted,
+            '1' => Self::RelayedMessage,
+            '2' => Self::Backtrace,
+            '3' => Self::IsAlive,
+            '4' => Self::UpdateToStart,
+            '5' => Self::ClientAuth,
+            '6' => Self::ClientRelayMessage,
+            '7' => Self::ClientJumpToStart,
+            '8' => Self::ClientLoadMoreMessages,
+            _ => Self::None
+        }
     }
 }
 

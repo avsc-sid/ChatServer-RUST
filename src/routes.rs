@@ -1,6 +1,4 @@
-use std::str::FromStr;
-
-use rocket::serde::json::Json;
+use rocket::{serde::json::Json, futures::StreamExt};
 use rocket_db_pools::Connection;
 use ws::Message::*;
 
@@ -100,45 +98,45 @@ pub async fn create_user(mut db: Connection<Chat>, user: Json<User>) -> JsonResu
 }
 
 #[get("/chat/ws")]
-pub async fn websocket(ws: ws::WebSocket, queue: &State<Sender<Message>>, mut end: Shutdown) -> ws::Stream!['static] {
+pub async fn websocket(ws: ws::WebSocket, queue: &State<Arc<Sender<Message>>>, mut end: Shutdown) -> ws::Stream!['static] {
     let mut rx = queue.subscribe();
+    let tx = Arc::clone(queue);
 
     ws::Stream! { ws =>
-
-        // responding to the client
-        for await message in ws {
-            match message? {
-                Text(t) => match ChatRequests::from_str(t.as_str()) {
-                    Ok(message) => match message {
-                        ChatRequests::RelayedMessage => {
-                            let removed_first_char = &t[1..t.len()];
-                            if let Ok(m) = serde_json::from_str::<Message>(removed_first_char)  {
-                                todo!()
-                                // let _ = queue.send(m);
-                            }
-                        },
-                        _ => continue    
-                    },
-                    Err(_) => continue,
-                }
-                Close(_) => break,
-                _ => continue,
-            }
-        }
+        let mut ws = ws;
 
         loop {
-            let msg = select! {
+            select! {
+                // responding to the client
+                msg = ws.next() => match msg {
+                    Some(Ok(message)) => match message {
+                        // removed first char from t, will be able to deserialize json later
+                        Text(mut t) => match ChatRequests::from(t.remove(0)) {
+                            ChatRequests::ClientRelayMessage => {
+                                if let Ok(m) = serde_json::from_str::<Message>(t.as_str()) {
+                                    let _ = tx.send(m);
+                                }
+                            },
+                            _ => continue
+                        }
+                        Close(_) => break,
+                        _ => continue,
+
+                    },
+                    _ => continue
+                },
+                // sending messages to each receiver (client)
                 msg = rx.recv() => match msg {
-                    Ok(msg) => msg,
+                    Ok(msg) => {
+                        yield match serde_json::to_string(&msg) {
+                            Ok(s) => format!("1{}", s).into(),
+                            Err(_) => break,
+                        };        
+                    },
                     Err(RecvError::Closed) => break,
                     Err(RecvError::Lagged(_)) => continue,
                 },
                 _ = &mut end => break,
-            };
-
-            yield match serde_json::to_string(&msg) {
-                Ok(s) => format!("1{}", s).into(),
-                Err(_) => break,
             };
         }
     }

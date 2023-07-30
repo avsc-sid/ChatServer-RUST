@@ -8,6 +8,8 @@ mod routes;
 mod utils;
 //#[cfg(test)] mod tests;
 
+use std::sync::Arc;
+
 use rocket::{fs::FileServer, serde::json::serde_json::{json, self}, tokio::{sync::broadcast::{self, Sender, error::RecvError}, select}, State, Shutdown};
 use rocket::error::Error as RocketError;
 use rocket_db_pools::Database;
@@ -25,7 +27,7 @@ const ALLOW_USER_CREATION: bool = true;
 async fn main() -> Result<(), RocketError> {
     rocket::build()
         .attach(Chat::init())
-        .manage(broadcast::channel::<Message>(CHAT_CHANNEL_CAPACITY).0)
+        .manage(Arc::new(broadcast::channel:: <Message>(CHAT_CHANNEL_CAPACITY).0))
         .mount("/", routes![auth, create_user, websocket])
         .mount("/", FileServer::from(STATIC_PATH))
         .ignite().await?
