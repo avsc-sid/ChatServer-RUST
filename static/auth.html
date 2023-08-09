@@ -24,7 +24,7 @@
 			let token;
 			
 			// first obtain the salt from the server to hash with
-			fetch("/chat/auth", { body: `${AUTH_GET_SALT}${username}` })
+			fetch("/auth", { body: `${AUTH_GET_SALT}${username}` })
 				.then(res => res.text())
 				.then(data => salt = data);
 

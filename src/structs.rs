@@ -22,6 +22,13 @@ pub enum ChatRequests {
     None
 }
 
+// to be used by /auth
+#[derive(Debug, PartialEq)]
+pub enum AuthRequests {
+    RequestSalt,
+    GenerateToken
+}
+
 impl FromStr for ChatRequests {
     type Err = ();
 
@@ -46,6 +53,16 @@ impl From<char> for ChatRequests {
             '6' => Self::ClientRelayMessage,
             '7' => Self::ClientJumpToStart,
             '8' => Self::ClientLoadMoreMessages,
+            _ => Self::None
+        }
+    }
+}
+
+impl From<char> for AuthRequests {
+    fn from(value: char) -> Self {
+        match value {
+            '0' => Self::RequestSalt,
+            '1' => Self::GenerateToken,
             _ => Self::None
         }
     }
