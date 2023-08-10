@@ -1,4 +1,4 @@
-use rocket::{response::{Responder, Result}, Request, serde::json::{json, Value}};
+use rocket::{response::{Responder, Result}, Request, serde::json::{json, Value}, tokio};
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -8,6 +8,9 @@ pub enum Error {
 
     #[error("This username is already taken")]
     DuplicateUser,
+
+    #[error("Internal server error")]
+    FileSystem(#[from] tokio::io::Error),
 
     #[error("Not found")]
     NotFound,
@@ -35,6 +38,12 @@ impl<'r> Responder<'r, 'r> for Error {
                 "status": 403,
                 "error": "Forbidden",
                 "message": "This username is already taken"
+            }),
+
+            Self::FileSystem(_) => json!({
+                "status": 500,
+                "error": "Internal Server Error",
+                "message": "Error with Server's File System"
             }),
 
             Self::Rocket(_) => json!({

@@ -6,7 +6,7 @@ mod error;
 mod structs;
 mod routes;
 mod utils;
-//#[cfg(test)] mod tests;
+#[cfg(test)] mod tests;
 
 use std::sync::Arc;
 
