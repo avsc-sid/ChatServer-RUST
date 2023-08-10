@@ -183,6 +183,7 @@ dependencies = [
  "rocket",
  "rocket_db_pools",
  "rocket_ws",
+ "sha2",
  "sqlx",
  "thiserror",
 ]

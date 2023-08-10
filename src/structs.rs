@@ -26,7 +26,8 @@ pub enum ChatRequests {
 #[derive(Debug, PartialEq)]
 pub enum AuthRequests {
     RequestSalt,
-    GenerateToken
+    GenerateToken,
+    None
 }
 
 impl FromStr for ChatRequests {

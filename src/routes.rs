@@ -1,85 +1,89 @@
 use rocket::{serde::json::Json, futures::StreamExt};
 use rocket_db_pools::Connection;
 use ws::Message::*;
-use sha2::Sha512;
-use tinyjson::{JsonParseError, JsonValue};
+use sha2::{Sha512, Digest};
 
 use crate::{*, structs::*, error::Error, utils::*};
 
 #[post("/auth", data = "<auth>")]
-pub async fn auth(mut db: Connection<Chat>, auth: &str) -> String {
-    let mut hasher = Sha512::new();
-    let data = auth.chars().next().as_str(); // removes the request type char
-    // first, figure out what kind of request it is
-    if string.char_at(0) == AuthRequests::RequestSalt {
-        let query_results = sqlx::query!(
-            "SELECT salt FROM user WHERE username = ?;",
-            data)
-            .fetch_optional(&mut *db)
-            .await?;
-            
-        if let Some(record) = values {
-            let salt = record.salt;
-            
-            //TODO: is this correct?
-            if !salt {
-                return Err(Error::Auth);
+pub async fn auth(mut db: Connection<Chat>, mut auth: String) -> JsonResult {
+    if auth.is_empty() {
+        return Err(Error::NotFound);
+    }
+
+    let data = auth.remove(0);
+
+    match AuthRequests::from(data) {
+        AuthRequests::RequestSalt => {
+            let values = sqlx::query!(
+                "SELECT salt FROM user WHERE username = ?;",
+                auth) // first char has already been removed, all chars afterwards will be the username
+                .fetch_optional(&mut *db)
+                .await?;
+                
+            if let Some(record) = values {
+                let salt = record.salt;
+    
+                Ok(json!({
+                    "status": 200,
+                    "salt": salt 
+                }))
+            } else {
+                Err(Error::NotFound)
             }
+        },
+        AuthRequests::GenerateToken => {
+            auth.remove(0);
+            let json_data = serde_json::from_str::<Auth>(auth.as_str()).unwrap();
 
-            Ok(json!({
-                "status": 200,
-                "salt": salt 
-            }))
-        }
-    } else if string.char_at(0) == AuthRequests::GenerateToken {
-        // will compare received details with details stored in database
-        let json_data: JsonValue = auth.parse()?;
-        let values = sqlx::query!(
-            "SELECT password, id FROM user WHERE username = ?;",
-            json_data.username)
-            .fetch_optional(&mut *db)
-            .await?;
-
-        if let Some(record) = values {
-            let (pswd, id) = (record.password, record.id);
-
-            //TODO: hash this before checking
-            if json_data.password != pswd {
-                return Err(Error::Auth);
-            }
-
-            let token = loop {
-                let token = generate_token().await;
-
-                let duplicates = sqlx::query!(
-                    "SELECT token FROM token WHERE token = ?",
-                    token
-                )
-                .fetch_all(&mut *db)
+            // will compare received details with details stored in database
+            let values = sqlx::query!(
+                "SELECT password, id FROM user WHERE username = ?;",
+                json_data.username)
+                .fetch_optional(&mut *db)
                 .await?;
 
-                if duplicates.is_empty() {
-                    break token;
+            if let Some(record) = values {
+                let (pswd, id) = (record.password, record.id);
+                let hashed_sent_pswd = Sha512::digest(json_data.password.as_bytes());
+                let hashed_sent_pswd = format!("{:x}", hashed_sent_pswd);
+                
+                if hashed_sent_pswd[..] != pswd {
+                    return Err(Error::Auth);
                 }
-            };
 
-            sqlx::query!("INSERT INTO token
-             VALUES (?, ?)",
-                token, id
-            )
-            .execute(&mut *db)
-            .await?;
-            
-            Ok(json!({
-                "status": 200,
-                "token": token
-            }))
-        } else {
-            Err(Error::NotFound)
-        }
-    } else {
-        Err(Error::NotFound)
-    } 
+                let token = loop {
+                    let token = generate_token().await;
+
+                    let duplicates = sqlx::query!(
+                        "SELECT token FROM token WHERE token = ?",
+                        token
+                    )
+                    .fetch_all(&mut *db)
+                    .await?;
+
+                    if duplicates.is_empty() {
+                        break token;
+                    }
+                };
+
+                sqlx::query!("INSERT INTO token
+                VALUES (?, ?)",
+                    token, id
+                )
+                .execute(&mut *db)
+                .await?;
+                
+                Ok(json!({
+                    "status": 200,
+                    "token": token
+                }))
+            } else {
+                Err(Error::NotFound)
+            }
+        },
+        AuthRequests::None => Err(Error::NotFound)
+    }
 }
 
 #[post("/chat/user", data = "<user>")]
@@ -116,8 +120,8 @@ pub async fn create_user(mut db: Connection<Chat>, user: Json<User>) -> JsonResu
     };
 
     sqlx::query!(
-        "INSERT INTO user VALUES (?, ?, ?, ?, 0, 0)",
-        id, user.username, user.color, user.password
+        "INSERT INTO user VALUES (?, ?, ?, ?, ?, 0, 0)",
+        id, user.username, user.color, user.password, "TODO GENERATE SALT"
     )
     .execute(&mut *db)
     .await?;

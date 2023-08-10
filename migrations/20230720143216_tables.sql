@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS "user" (
 	"username"	TEXT NOT NULL UNIQUE,
 	"color"	INTEGER NOT NULL,
 	"password"	TEXT NOT NULL,
+	"salt" TEXT NOT NULL,
 	"verified"	INTEGER NOT NULL,
 	"admin"	INTEGER NOT NULL,
 	PRIMARY KEY("id")
