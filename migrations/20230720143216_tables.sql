@@ -32,7 +32,6 @@ CREATE TABLE IF NOT EXISTS "user" (
 	"color"	INTEGER NOT NULL,
 	"password"	TEXT NOT NULL,
 	"salt" TEXT NOT NULL,
-	"verified"	INTEGER NOT NULL,
-	"admin"	INTEGER NOT NULL,
+	"status" INTEGER NOT NULL,
 	PRIMARY KEY("id")
 );

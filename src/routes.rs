@@ -7,7 +7,7 @@ use crate::{*, structs::*, error::Error, utils::*};
 
 #[post("/auth", data = "<auth>")]
 pub async fn auth(mut db: Connection<Chat>, mut auth: String) -> JsonResult {
-    if auth.is_empty() {
+    if auth.len() <= 1 {
         return Err(Error::NotFound);
     }
 
