@@ -21,6 +21,12 @@
 			const username = document.getElementById("username");
 			const password = document.getElementById("password");
 			const failed = document.getElementById("failed");
+			
+			if (passWrongTimes > 5) {
+				failed.textContent = "You have tried to login too many times!";
+				return;
+			}
+
 			let redirectWhere = new URLSearchParams().get("redirectTo"); // value in url params redirectTo
 			let salt;
 			let hashedPassword;
