@@ -1,4 +1,4 @@
-use rocket::{serde::json::Json, futures::StreamExt};
+use rocket::{serde::json::Json, futures::StreamExt, http::Cookies};
 use rocket_db_pools::Connection;
 use ws::Message::*;
 use sha2::{Sha512, Digest};
@@ -84,6 +84,12 @@ pub async fn auth(mut db: Connection<Chat>, mut auth: String) -> JsonResult {
         AuthRequests::None => Err(Error::NotFound)
     }
 }
+
+#[get("/chat.html")]
+pub async fn send_chat(cookies: Cookies) -> Option<String> {
+    todo!("general function to check if token is valid, then load regular html");
+    cookies.get("token")
+} 
 
 #[post("/chat/user", data = "<user>")]
 pub async fn create_user(mut db: Connection<Chat>, user: Json<User>) -> JsonResult {
