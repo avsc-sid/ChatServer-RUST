@@ -10,7 +10,6 @@ pub type JsonResult = Result<Value, Error>;
 
 #[derive(Debug, PartialEq)]
 pub enum ChatRequests {
-    AuthAccepted,
     RelayedMessage,
     Backtrace,
     IsAlive,
@@ -19,14 +18,6 @@ pub enum ChatRequests {
     ClientRelayMessage,
     ClientJumpToStart,
     ClientLoadMoreMessages,
-    None
-}
-
-// to be used by /auth
-#[derive(Debug, PartialEq)]
-pub enum AuthRequests {
-    RequestSalt,
-    GenerateToken,
     None
 }
 
@@ -45,18 +36,24 @@ impl FromStr for ChatRequests {
 impl From<char> for ChatRequests {
     fn from(value: char) -> Self {
         match value {
-            '0' => Self::AuthAccepted,
-            '1' => Self::RelayedMessage,
-            '2' => Self::Backtrace,
-            '3' => Self::IsAlive,
-            '4' => Self::UpdateToStart,
-            '5' => Self::ClientAuth,
-            '6' => Self::ClientRelayMessage,
-            '7' => Self::ClientJumpToStart,
-            '8' => Self::ClientLoadMoreMessages,
+            '0' => Self::RelayedMessage,
+            '1' => Self::Backtrace,
+            '2' => Self::IsAlive,
+            '3' => Self::UpdateToStart,
+            '4' => Self::ClientAuth,
+            '5' => Self::ClientRelayMessage,
+            '6' => Self::ClientJumpToStart,
+            '7' => Self::ClientLoadMoreMessages,
             _ => Self::None
         }
     }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum AuthRequests {
+    RequestSalt,
+    GenerateToken,
+    None
 }
 
 impl From<char> for AuthRequests {
@@ -64,6 +61,38 @@ impl From<char> for AuthRequests {
         match value {
             '0' => Self::RequestSalt,
             '1' => Self::GenerateToken,
+            _ => Self::None
+        }
+    }
+}
+
+pub enum UserStatus {
+    Unauthorized,
+    Admin,
+    Leader,
+    Deputy,
+    Healer,
+    Mediator,
+    SeniorWarrior,
+    Warrior,
+    Apprentice,
+    Kit,
+    None
+}
+
+impl From<char> for UserStatus {
+    fn from(value: char) -> Self {
+        match value {
+            '0' => Self::Unauthorized,
+            '1' => Self::Admin,
+            '2' => Self::Leader,
+            '3' => Self::Deputy,
+            '4' => Self::Healer,
+            '5' => Self::Mediator,
+            '6' => Self::SeniorWarrior,
+            '7' => Self::Warrior,
+            '8' => Self::Apprentice,
+            '9' => Self::Kit,
             _ => Self::None
         }
     }
