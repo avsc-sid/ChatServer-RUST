@@ -120,7 +120,7 @@ pub async fn create_user(mut db: Connection<Chat>, user: Json<User>) -> JsonResu
     };
 
     sqlx::query!(
-        "INSERT INTO user VALUES (?, ?, ?, ?, ?, 0, 0)",
+        "INSERT INTO user VALUES (?, ?, ?, ?, ?, 0)",
         id, user.username, user.color, user.password, "TODO GENERATE SALT"
     )
     .execute(&mut *db)
