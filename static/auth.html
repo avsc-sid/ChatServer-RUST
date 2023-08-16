@@ -60,7 +60,7 @@
 							}
 
 							// set the cookie and return to value of redirectTo
-							document.cookie = `token=${token}; max-age=${COOKIE_EXPIRE};`;
+							document.cookie = `token=${token}; max-age=${COOKIE_EXPIRE}; path=/`;
 							redirectWhere = new URLSearchParams(window.location.search).get("redirectTo");
 							//window.location.href = redirectWhere ? "/" : redirectWhere;
 						});
