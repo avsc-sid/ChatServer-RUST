@@ -2,7 +2,7 @@
 <html>
 	<h1>Login to skyclan.us.to!</h1>
 	<input id="username" placeholder="Username">
-	<input id="passcode" type="password" placeholder="Passcode">
+	<input id="password" type="password" placeholder="Passcode">
 	<button id="auth" onclick="requestToken()">Login</button>
 	<p id="failed" style="color:red;"></p>
 	<script src="/bcrypt.min.js"></script>
@@ -21,43 +21,50 @@
 			const username = document.getElementById("username");
 			const password = document.getElementById("password");
 			const failed = document.getElementById("failed");
-			let redirectWhere; // value in url params redirectTo
+			let redirectWhere = new URLSearchParams().get("redirectTo"); // value in url params redirectTo
 			let salt;
 			let hashedPassword;
 			let token;
 			
 			// first obtain the salt from the server to hash with
-			fetch("/auth", { method: "POST", body: `${Request.AUTH_GET_SALT}${username.value}` })
-				.then(res => res.text())
-				.then(data => salt = data);
+			salt = fetch("/auth", { method: "POST", body: `${Request.AUTH_GET_SALT}${username.value}` })
+				.then((data) => data.json())
+				.then((data) => {
+					salt = data["salt"];
+					// if there is no salt, quit
+					if (!salt) {
+						console.log("salt failed")
+						failed.textContent = `Incorrect username or password (${++passWrongTimes})`;
+						return;
+					}
 
-			// if there is no salt, quit
-			if (!salt) {
-				failed.textContent = `Incorrect username or password (${++passWrongTimes})`;
-				return;
-			}
+					// hash password with the salt
+					hashedPassword = bcrypt.hashSync(password.value, salt);
 
-			// hash password with the salt
-			hashedPassword = bcrypt.hashSync(password.value, salt);
+					console.log(hashedPassword)
 
-			// obtain the token
-			fetch("/chat/auth", { method: "POST", body: `${Request.AUTH_GET_TOKEN}${JSON.stringify({
-				"username" : username.value,
-				"password" : hashedPasscode.value
-			})}` })
-				.then(res => res.text())
-				.then(data => token = data);
+					// obtain the token
+					fetch("/auth", { method: "POST", body: `${Request.AUTH_GET_TOKEN}${JSON.stringify({
+						"username" : username.value,
+						"password" : hashedPassword
+					})}` })
+						.then(res => res.json())
+						.then(data => {
+							token = data["token"];
+									
+							// if there is no token, quit
+							if (!token) {
+								console.log("token failed")
+								failed.textContent = `Incorrect username or password (${++passWrongTimes})`;
+								return;
+							}
 
-			// if there is no token, quit
-			if (!token) {
-				failed.textContent = `Incorrect username or password (${++passWrongTimes})`;
-				return;
-			}
-
-			// set the cookie and return to value of redirectTo
-			document.cookie = `token=${token}; max-age=${COOKIE_EXPIRE};`;
-			redirectWhere = new URLSearchParams(window.location.search).get("redirectTo");
-			window.location.href = redirectWhere === "" ? "/" : redirectWhere;
+							// set the cookie and return to value of redirectTo
+							document.cookie = `token=${token}; max-age=${COOKIE_EXPIRE};`;
+							redirectWhere = new URLSearchParams(window.location.search).get("redirectTo");
+							//window.location.href = redirectWhere ? "/" : redirectWhere;
+						});
+				});
 		}
 	</script>
 </html>
