@@ -33,8 +33,7 @@ pub async fn auth(mut db: Connection<Chat>, mut auth: String) -> JsonResult {
             }
         },
         AuthRequests::GenerateToken => {
-            auth.remove(0);
-            let json_data = serde_json::from_str::<Auth>(auth.as_str()).unwrap();
+            let json_data = serde_json::from_str::<Auth>(auth.as_str())?;
 
             // will compare received details with details stored in database
             let values = sqlx::query!(

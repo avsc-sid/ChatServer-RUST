@@ -1,4 +1,4 @@
-use rocket::{response::{Responder, Result}, Request, serde::json::{json, Value}, tokio};
+use rocket::{response::{Responder, Result}, Request, serde::json::{json, Value, serde_json}, tokio};
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -11,6 +11,9 @@ pub enum Error {
 
     #[error("Internal server error")]
     FileSystem(#[from] tokio::io::Error),
+
+    #[error("Invalid JSON sent to server")]
+    Json(#[from] serde_json::Error),
 
     #[error("Not found")]
     NotFound,
@@ -44,6 +47,12 @@ impl<'r> Responder<'r, 'r> for Error {
                 "status": 500,
                 "error": "Internal Server Error",
                 "message": "Error with Server's File System"
+            }),
+
+            Self::Json(_) => json!({
+                "status": 400,
+                "error": "Bad Request",
+                "message": "Invalid JSON sent to server"
             }),
 
             Self::Rocket(_) => json!({
