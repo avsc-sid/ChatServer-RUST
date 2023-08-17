@@ -47,7 +47,7 @@ pub async fn auth(mut db: Connection<Chat>, mut auth: String) -> JsonResult {
                 let hashed_sent_pswd = Sha512::digest(json_data.password.as_bytes());
                 let hashed_sent_pswd = format!("{:x}", hashed_sent_pswd);
                 
-                if hashed_sent_pswd[..] != pswd {
+                if hashed_sent_pswd != pswd {
                     return Err(Error::Auth);
                 }
 
@@ -67,7 +67,7 @@ pub async fn auth(mut db: Connection<Chat>, mut auth: String) -> JsonResult {
                 };
 
                 sqlx::query!("INSERT INTO token
-                VALUES (?, ?)",
+                VALUES (?, ?, unixepoch())",
                     token, id
                 )
                 .execute(&mut *db)

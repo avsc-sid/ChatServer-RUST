@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS "pin" (
 CREATE TABLE IF NOT EXISTS "token" (
     "token" TEXT NOT NULL UNIQUE,
     "user_id" INTEGER NOT NULL,
+	"timestamp" INTEGER NOT NULL,
     PRIMARY KEY("token"),
     FOREIGN KEY("user_id") REFERENCES "user"("id") ON DELETE CASCADE
 );
@@ -31,7 +32,7 @@ CREATE TABLE IF NOT EXISTS "user" (
 	"username"	TEXT NOT NULL UNIQUE,
 	"color"	INTEGER NOT NULL,
 	"password"	TEXT NOT NULL,
-	"salt" TEXT NOT NULL,
+	"salt" BLOB NOT NULL,
 	"status" INTEGER NOT NULL,
 	PRIMARY KEY("id")
 );
