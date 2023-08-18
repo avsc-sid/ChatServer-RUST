@@ -1,101 +1,15 @@
-use std::str::FromStr;
-
 use rocket::serde::{json::Value, Deserialize, Serialize};
 use rocket_db_pools::{Database, Connection};
 
-use crate::error::Error;
+use crate::{error::Error, create_enums};
 
 
 pub type JsonResult = Result<Value, Error>;
 
-#[derive(Debug, PartialEq)]
-pub enum ChatRequests {
-    RelayedMessage,
-    Backtrace,
-    IsAlive,
-    UpdateToStart,
-    ClientAuth,
-    ClientRelayMessage,
-    ClientJumpToStart,
-    ClientLoadMoreMessages,
-    None
-}
-
-impl FromStr for ChatRequests {
-    type Err = ();
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if let Some(c) = s.chars().next() {
-            return Ok(Self::from(c));
-        }
-
-        Err(())
-    }
-}
-
-impl From<char> for ChatRequests {
-    fn from(value: char) -> Self {
-        match value {
-            '0' => Self::RelayedMessage,
-            '1' => Self::Backtrace,
-            '2' => Self::IsAlive,
-            '3' => Self::UpdateToStart,
-            '4' => Self::ClientAuth,
-            '5' => Self::ClientRelayMessage,
-            '6' => Self::ClientJumpToStart,
-            '7' => Self::ClientLoadMoreMessages,
-            _ => Self::None
-        }
-    }
-}
-
-#[derive(Debug, PartialEq)]
-pub enum AuthRequests {
-    RequestSalt,
-    GenerateToken,
-    None
-}
-
-impl From<char> for AuthRequests {
-    fn from(value: char) -> Self {
-        match value {
-            '0' => Self::RequestSalt,
-            '1' => Self::GenerateToken,
-            _ => Self::None
-        }
-    }
-}
-
-pub enum UserStatus {
-    Unauthorized,
-    Admin,
-    Leader,
-    Deputy,
-    Healer,
-    Mediator,
-    SeniorWarrior,
-    Warrior,
-    Apprentice,
-    Kit,
-    None
-}
-
-impl From<char> for UserStatus {
-    fn from(value: char) -> Self {
-        match value {
-            '0' => Self::Unauthorized,
-            '1' => Self::Admin,
-            '2' => Self::Leader,
-            '3' => Self::Deputy,
-            '4' => Self::Healer,
-            '5' => Self::Mediator,
-            '6' => Self::SeniorWarrior,
-            '7' => Self::Warrior,
-            '8' => Self::Apprentice,
-            '9' => Self::Kit,
-            _ => Self::None
-        }
-    }
+create_enums! {
+    AuthRequests: [0 => RequestSalt, 1 => GenerateToken],
+    ChatRequests: [0 => RelayedMessage, 1 => Backtrace, 2 => IsAlive, 3 => UpdateToStart, 4 => ClientAuth, 5 => ClientRelayMessage, 6 => ClientJumpToStart, 7 => ClientLoadMoreMessages],
+    UserStatus: [0 => Unauthorized, 1 => Admin, 2 => Leader, 3 => Deputy, 4 => Healer, 5 => Mediator, 6 => SeniorWarrior, 7 => Warrior,  8 => Apprentice, 9 => Kit]
 }
 
 #[derive(Database)]
@@ -138,7 +52,7 @@ impl Message {
                 id: self.author,
                 username: u.username,
                 color: u.color as u32,
-                password: u.password,
+                password: String::from_utf8(u.password).unwrap(),
                 status: u.status as u32,
             });
         }
