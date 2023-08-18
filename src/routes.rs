@@ -1,4 +1,4 @@
-use rocket::{serde::json::Json, futures::StreamExt, http::Cookies};
+use rocket::{serde::json::Json, futures::StreamExt, http::{CookieJar, Cookie}, fs::NamedFile, time::{OffsetDateTime, Duration}, response::Redirect, Either};
 use rocket_db_pools::Connection;
 use ws::Message::*;
 use sha2::{Sha512, Digest};
@@ -6,7 +6,7 @@ use sha2::{Sha512, Digest};
 use crate::{*, structs::*, error::Error, utils::*};
 
 #[post("/auth", data = "<auth>")]
-pub async fn auth(mut db: Connection<Chat>, mut auth: String) -> JsonResult {
+pub async fn auth(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut auth: String) -> JsonResult {
     if auth.len() <= 1 {
         return Err(Error::NotFound);
     }
@@ -43,25 +43,30 @@ pub async fn auth(mut db: Connection<Chat>, mut auth: String) -> JsonResult {
                 .await?;
 
             if let Some(record) = values {
-                let (pswd, id) = (record.password, record.id);
+                let (pswd, id): (Vec<u8>, _) = (record.password, record.id);
+                let pswd: String = pswd.iter()
+                    .map(|b| format!("{:x}", b))
+                    .collect();
+
                 let hashed_sent_pswd = Sha512::digest(json_data.password.as_bytes());
                 let hashed_sent_pswd = format!("{:x}", hashed_sent_pswd);
                 
                 if hashed_sent_pswd != pswd {
+                    println!("{} : {}", hashed_sent_pswd, pswd);
                     return Err(Error::Auth);
                 }
 
                 let token = loop {
                     let token = generate_token().await;
 
-                    let duplicates = sqlx::query!(
-                        "SELECT token FROM token WHERE token = ?",
+                    let query = sqlx::query!(
+                        "SELECT COUNT(token) as count FROM token WHERE token = ?;",
                         token
                     )
-                    .fetch_all(&mut *db)
+                    .fetch_one(&mut *db)
                     .await?;
 
-                    if duplicates.is_empty() {
+                    if query.count == 0 {
                         break token;
                     }
                 };
@@ -73,6 +78,15 @@ pub async fn auth(mut db: Connection<Chat>, mut auth: String) -> JsonResult {
                 .execute(&mut *db)
                 .await?;
                 
+                jar.add_private(
+                    Cookie::build("token", token.clone())
+                        .domain("skyclan.us.to")
+                        .path("/")
+                        .secure(true)
+                        .http_only(true)
+                        .expires(OffsetDateTime::now_utc() + Duration::days(30))
+                        .finish()
+                );
                 Ok(json!({
                     "status": 200,
                     "token": token
@@ -86,9 +100,34 @@ pub async fn auth(mut db: Connection<Chat>, mut auth: String) -> JsonResult {
 }
 
 #[get("/chat.html")]
-pub async fn send_chat(cookies: Cookies) -> Option<String> {
-    todo!("general function to check if token is valid, then load regular html");
-    cookies.get("token")
+pub async fn send_chat(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result<Either<NamedFile, Redirect>, Error> {
+    let token = jar.get_private("token");
+
+    if token.is_none() {
+        return Ok(
+            Either::Right(Redirect::to(uri!("/auth.html?redirectTo=chat.html"))
+        ));
+    }
+
+    let token = token.unwrap();
+    let token_value = token.value();
+
+    let record = sqlx::query!(
+        "SELECT COUNT(token) as count FROM token WHERE token = ?;",
+        token_value
+    )
+    .fetch_one(&mut *db)
+    .await?;
+
+    if record.count != 1 {
+        Ok(
+            Either::Right(Redirect::to(uri!("/auth.html?redirectTo=chat.html"))
+        ))
+    } else {
+        Ok(
+            Either::Left(NamedFile::open(format!("{}/chat.html", STATIC_PATH)).await?
+        ))
+    }
 } 
 
 #[post("/chat/user", data = "<user>")]
