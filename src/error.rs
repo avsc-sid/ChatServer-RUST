@@ -1,4 +1,6 @@
-use rocket::{response::{Responder, Result}, Request, serde::json::{json, Value, serde_json}, tokio};
+use std::io::Cursor;
+
+use rocket::{response::{Responder, Result}, Request, serde::json::{json, Value, serde_json}, tokio, Response, http::{ContentType, Status}};
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -29,7 +31,7 @@ pub enum Error {
 }
 
 impl<'r> Responder<'r, 'r> for Error {
-    fn respond_to(self, request: &'r Request<'_>) -> Result<'r> {
+    fn respond_to(self, _request: &'r Request<'_>) -> Result<'r> {
         let json: Value = match self {
             Self::Auth => json!({
                 "status": 403,
@@ -88,7 +90,14 @@ impl<'r> Responder<'r, 'r> for Error {
                 "message": "User creation not allowed currently"
             }),
         };
+        let json_string = json.to_string();
 
-        json.respond_to(request)
+        Response::build()
+            .header(ContentType::JSON)
+            .status(
+                Status::new(json["status"].as_u64().unwrap_or(404) as u16)
+            )
+            .sized_body(json_string.len(), Cursor::new(json_string))
+            .ok()
     }
 }
