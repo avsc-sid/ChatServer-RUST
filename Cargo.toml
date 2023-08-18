@@ -15,7 +15,7 @@ features = ["clock"]
 
 [dependencies.rocket]
 git = "https://github.com/SergioBenitez/Rocket.git"
-features = ["json", "tls"]
+features = ["json", "secrets"]
 
 [dependencies.ws]
 package = "rocket_ws"
