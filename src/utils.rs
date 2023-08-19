@@ -14,6 +14,34 @@ pub async fn generate_id() -> u32 {
         .gen_range(ID_MIN_VALUE..ID_MAX_VALUE)
 }
 
+pub fn nibble_to_hexchar(b: &u8) -> char  {
+    match b {
+        0 => '0',
+        1 => '1',
+        2 => '2',
+        3 => '3',
+        4 => '4',
+        5 => '5',
+        6 => '6',
+        7 => '7',
+        8 => '8',
+        9 => '9',
+        10 => 'a',
+        11 => 'b',
+        12 => 'c',
+        13 => 'd',
+        14 => 'e',
+        15 => 'f',
+        _ => '0' // this should never happen
+    }
+}
+
+pub fn u8_to_hex_string(b: &u8) -> [char; 2] {
+    let upper = nibble_to_hexchar(&((b & 0xf0) >> 4));
+    let lower = nibble_to_hexchar(&(b & 0x0f));
+    [upper, lower]
+}
+
 #[macro_export]
 macro_rules! create_enums {
     ($($name:ident: [$($count:literal => $variants:ident),*]),+) => {
@@ -40,7 +68,7 @@ macro_rules! create_enums {
 
             impl From<char> for $name {
                 fn from(value: char) -> Self {
-                    match value as u8 {
+                    match value {
                         $(
                             $count => Self::$variants,
                         )*
@@ -49,5 +77,11 @@ macro_rules! create_enums {
                 }
             }  
         )+
+    }
+}
+
+macro_rules! _check_token_exists {
+    ($token:expr, $db:item) => {
+
     }
 }

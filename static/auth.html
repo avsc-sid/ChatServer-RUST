@@ -18,6 +18,10 @@
 
 		// this function requests a token and stores it in cookies.
 		function requestToken() {
+			if (document.cookie.includes("token=")) {
+				return;
+			}
+
 			const username = document.getElementById("username");
 			const password = document.getElementById("password");
 			const failed = document.getElementById("failed");
@@ -66,9 +70,9 @@
 							}
 
 							// set the cookie and return to value of redirectTo
-							document.cookie = `token=${token}; max-age=${COOKIE_EXPIRE}; path=/`;
 							redirectWhere = new URLSearchParams(window.location.search).get("redirectTo");
-							window.location.href = redirectWhere ? "/" : redirectWhere;
+							console.log(redirectWhere)
+							//window.location.href = redirectWhere || "/";
 						});
 				});
 		}

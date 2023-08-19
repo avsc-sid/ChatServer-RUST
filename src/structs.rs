@@ -7,9 +7,9 @@ use crate::{error::Error, create_enums};
 pub type JsonResult = Result<Value, Error>;
 
 create_enums! {
-    AuthRequests: [0 => RequestSalt, 1 => GenerateToken],
-    ChatRequests: [0 => RelayedMessage, 1 => Backtrace, 2 => IsAlive, 3 => UpdateToStart, 4 => ClientAuth, 5 => ClientRelayMessage, 6 => ClientJumpToStart, 7 => ClientLoadMoreMessages],
-    UserStatus: [0 => Unauthorized, 1 => Admin, 2 => Leader, 3 => Deputy, 4 => Healer, 5 => Mediator, 6 => SeniorWarrior, 7 => Warrior,  8 => Apprentice, 9 => Kit]
+    AuthRequests: ['0' => RequestSalt, '1' => GenerateToken],
+    ChatRequests: ['0' => RelayedMessage, '1' => Backtrace, '2' => IsAlive, '3' => UpdateToStart, '4' => ClientAuth, '5' => ClientRelayMessage, '6' => ClientJumpToStart, '7' => ClientLoadMoreMessages],
+    UserStatus: ['0' => Unauthorized, '1' => Admin, '2' => Leader, '3' => Deputy, '4' => Healer, '5' => Mediator, '6' => SeniorWarrior, '7' => Warrior, '8' => Apprentice, '9' => Kit]
 }
 
 #[derive(Database)]

@@ -1,4 +1,4 @@
-use rocket::{serde::json::Json, futures::StreamExt, http::{CookieJar, Cookie}, fs::NamedFile, time::{OffsetDateTime, Duration}, response::Redirect, Either};
+use rocket::{serde::json::Json, futures::StreamExt, http::{CookieJar, Cookie, SameSite}, fs::NamedFile, time::{OffsetDateTime, Duration}, response::Redirect, Either};
 use rocket_db_pools::Connection;
 use ws::Message::*;
 use sha2::{Sha512, Digest};
@@ -44,9 +44,16 @@ pub async fn auth(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut auth: Strin
 
             if let Some(record) = values {
                 let (pswd, id): (Vec<u8>, _) = (record.password, record.id);
-                let pswd: String = pswd.iter()
-                    .map(|b| format!("{:x}", b))
-                    .collect();
+                let pswd: String = {
+                    let mut string = String::new();
+
+                    for c in pswd {
+                        for i in u8_to_hex_string(&c) {
+                            string.push(i);
+                        }
+                    }
+                    string
+                };
 
                 let hashed_sent_pswd = Sha512::digest(json_data.password.as_bytes());
                 let hashed_sent_pswd = format!("{:x}", hashed_sent_pswd);
@@ -80,13 +87,15 @@ pub async fn auth(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut auth: Strin
                 
                 jar.add_private(
                     Cookie::build("token", token.clone())
-                        .domain("skyclan.us.to")
+                        //.domain("skyclan.us.to")
                         .path("/")
                         .secure(true)
                         .http_only(true)
                         .expires(OffsetDateTime::now_utc() + Duration::days(30))
+                        .same_site(SameSite::Strict)
                         .finish()
                 );
+
                 Ok(json!({
                     "status": 200,
                     "token": token
@@ -113,7 +122,7 @@ pub async fn send_chat(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result<
     let token_value = token.value();
 
     let record = sqlx::query!(
-        "SELECT COUNT(token) as count FROM token WHERE token = ?;",
+        "SELECT COUNT(token) AS count FROM token WHERE token = ?;",
         token_value
     )
     .fetch_one(&mut *db)
