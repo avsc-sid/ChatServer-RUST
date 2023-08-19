@@ -1,8 +1,8 @@
+use rand::{Rng, distributions::Alphanumeric};
 use rocket::serde::{json::Value, Deserialize, Serialize};
 use rocket_db_pools::{Database, Connection};
 
-use crate::{error::Error, create_enums};
-
+use crate::{error::Error, create_enums, dotenv_get};
 
 pub type JsonResult = Result<Value, Error>;
 
@@ -16,14 +16,14 @@ create_enums! {
 #[database("main")]
 pub struct Chat(sqlx::SqlitePool);
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(crate = "rocket::serde")]
 pub struct Auth {
     pub username: String,
     pub password: String
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(crate = "rocket::serde")]
 pub struct Message {
     #[serde(skip_deserializing)]
@@ -83,7 +83,7 @@ impl Message {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(crate = "rocket::serde")]
 pub struct User {
     #[serde(skip_deserializing)]
@@ -95,4 +95,43 @@ pub struct User {
     #[serde(skip_deserializing)]
     pub status: u32
 
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Config {
+    pub static_path: String,
+    pub token_len: usize,
+    pub chat_channel_capacity: usize,
+    pub id_min_value: u32,
+    pub id_max_value: u32,
+    pub allow_user_creation: bool,
+    pub domain: String
+}
+
+impl Config {
+    pub fn init() -> Self {
+        Self {
+            static_path: dotenv_get!("STATIC_PATH"),
+            token_len: dotenv_get!("TOKEN_LEN", usize), 
+            chat_channel_capacity: dotenv_get!("CHAT_CHANNEL_CAPACITY", usize),
+            id_min_value: dotenv_get!("ID_MIN_VALUE", u32),
+            id_max_value: dotenv_get!("ID_MAX_VALUE", u32),
+            allow_user_creation: dotenv_get!("ALLOW_USER_CREATION", bool),
+            domain: dotenv_get!("DOMAIN")
+        }
+    }
+
+    pub async fn generate_token(&self) -> String {
+        rand::thread_rng()
+            .sample_iter(&Alphanumeric)
+            .take(self.token_len)
+            .map(char::from)
+            .collect()
+    }
+    
+    pub async fn generate_id(&self) -> u32 {
+        rand::thread_rng()
+            .gen_range(self.id_min_value..self.id_max_value
+            )
+    }
 }
