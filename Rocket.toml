@@ -1,7 +1,9 @@
+# secret key is set in .env file
+
 [debug]
 address = "127.0.0.1"
 port = 8888
-log = "normal"
+log_level = "debug"
 max_blocking = 32
 ident = "SkyClan"
 

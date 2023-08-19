@@ -25,6 +25,8 @@ const ALLOW_USER_CREATION: bool = true;
 
 #[rocket::main]
 async fn main() -> Result<(), RocketError> {
+    dotenv::dotenv().ok();
+    
     rocket::build()
         .attach(Chat::init())
         .manage(Arc::new(broadcast::channel:: <Message>(CHAT_CHANNEL_CAPACITY).0))
