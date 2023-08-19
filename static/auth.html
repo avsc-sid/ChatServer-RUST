@@ -72,7 +72,7 @@
 							// set the cookie and return to value of redirectTo
 							redirectWhere = new URLSearchParams(window.location.search).get("redirectTo");
 							console.log(redirectWhere)
-							//window.location.href = redirectWhere || "/";
+							window.location.href = redirectWhere || "/";
 						});
 				});
 		}

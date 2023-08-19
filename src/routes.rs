@@ -114,14 +114,7 @@ pub async fn send_chat(mut db: Connection<Chat>, config: &State<Config>, jar: &C
     let token = token.unwrap();
     let token_value = token.value();
 
-    let record = sqlx::query!(
-        "SELECT COUNT(token) AS count FROM token WHERE token = ?;",
-        token_value
-    )
-    .fetch_one(&mut *db)
-    .await?;
-
-    if record.count != 1 {
+    if token_exists!(token_value, db) {
         Ok(
             Either::Right(Redirect::to(uri!("/auth.html?redirectTo=chat.html"))
         ))
