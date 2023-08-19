@@ -6,7 +6,7 @@ use sha2::{Sha512, Digest};
 use crate::{*, structs::*, error::Error, utils::*};
 
 #[post("/auth", data = "<auth>")]
-pub async fn auth(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut auth: String) -> JsonResult {
+pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>, mut auth: String) -> JsonResult {
     if auth.len() <= 1 {
         return Err(Error::NotFound);
     }
@@ -64,16 +64,9 @@ pub async fn auth(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut auth: Strin
                 }
 
                 let token = loop {
-                    let token = generate_token().await;
+                    let token = config.generate_token().await;
 
-                    let query = sqlx::query!(
-                        "SELECT COUNT(token) as count FROM token WHERE token = ?;",
-                        token
-                    )
-                    .fetch_one(&mut *db)
-                    .await?;
-
-                    if query.count == 0 {
+                    if !token_exists!(token, db) {
                         break token;
                     }
                 };
@@ -109,7 +102,7 @@ pub async fn auth(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut auth: Strin
 }
 
 #[get("/chat.html")]
-pub async fn send_chat(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result<Either<NamedFile, Redirect>, Error> {
+pub async fn send_chat(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<Either<NamedFile, Redirect>, Error> {
     let token = jar.get_private("token");
 
     if token.is_none() {
@@ -134,15 +127,15 @@ pub async fn send_chat(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result<
         ))
     } else {
         Ok(
-            Either::Left(NamedFile::open(format!("{}/chat.html", STATIC_PATH)).await?
+            Either::Left(NamedFile::open(format!("{}/chat.html", config.static_path)).await?
         ))
     }
 } 
 
 #[post("/chat/user", data = "<user>")]
-pub async fn create_user(mut db: Connection<Chat>, user: Json<User>) -> JsonResult {
+pub async fn create_user(mut db: Connection<Chat>, config: &State<Config>, user: Json<User>) -> JsonResult {
     //TODO: dont handle this here
-    if !ALLOW_USER_CREATION {
+    if !config.allow_user_creation {
         return Err(Error::UserCreation);
     }
 
@@ -158,7 +151,7 @@ pub async fn create_user(mut db: Connection<Chat>, user: Json<User>) -> JsonResu
     }
 
     let id = loop {
-        let id = generate_id().await;
+        let id = config.generate_id().await;
 
         let duplicates = sqlx::query!(
             "SELECT id FROM user WHERE id = ?",

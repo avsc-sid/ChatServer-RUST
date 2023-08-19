@@ -1,19 +1,3 @@
-use rand::{distributions::Alphanumeric, Rng};
-use crate::*;
-
-pub async fn generate_token() -> String {
-    rand::thread_rng()
-        .sample_iter(&Alphanumeric)
-        .take(TOKEN_LEN)
-        .map(char::from)
-        .collect()
-}
-
-pub async fn generate_id() -> u32 {
-    rand::thread_rng()
-        .gen_range(ID_MIN_VALUE..ID_MAX_VALUE)
-}
-
 pub fn nibble_to_hexchar(b: &u8) -> char  {
     match b {
         0 => '0',
@@ -80,8 +64,28 @@ macro_rules! create_enums {
     }
 }
 
-macro_rules! _check_token_exists {
-    ($token:expr, $db:item) => {
+#[macro_export]
+macro_rules! dotenv_get {
+    ($var:expr) => {
+        dotenv::var($var).expect(format!("Missing {} environmental variable", $var).as_str())
+    };
+    ($var:expr, $parse_as:ty) => {
+        dotenv::var($var).expect(format!("Missing {} environmental variable", $var).as_str()).parse::<$parse_as>().expect(format!("{} must be valid {}", $var, stringify!($parse_as)).as_str())
+    }
+}
 
+#[macro_export]
+macro_rules! token_exists {
+    ($token:expr, $db:expr) => {
+        {
+            let query = sqlx::query!(
+                "SELECT COUNT(token) AS count FROM token WHERE token = ?;",
+                $token
+            )
+            .fetch_one(&mut *$db)
+            .await?;
+    
+            query.count != 0    
+        }
     }
 }

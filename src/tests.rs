@@ -1,11 +1,15 @@
 use std::sync::Arc;
 
-use chrono::Local;
+use lazy_static::lazy_static;
 use rand::{thread_rng, Rng};
-use rocket::{local::asynchronous::Client, Rocket, Build, tokio::{sync::broadcast, self}, fs::FileServer, http::Status};
+use rocket::{local::asynchronous::Client, Rocket, Build, tokio::{sync::broadcast, self}, fs::FileServer, http::Status, time::OffsetDateTime};
 use rocket_db_pools::Database;
 
-use crate::{structs::{Chat, Message}, routes::*, *, error::Error, utils::{generate_id, generate_token}};
+use crate::{structs::{Chat, Message}, routes::*, *, error::Error};
+
+lazy_static! {
+    static ref CONFIG: Config = Config::init();
+}
 
 #[rocket::async_test]
 async fn static_files() -> Result<(), Error> {
@@ -26,19 +30,19 @@ async fn static_files() -> Result<(), Error> {
 #[rocket::async_test]
 async fn messages() -> Result<(), Error> {
     let mut message_counter = 0;
-    let (tx, mut rx) = broadcast::channel(CHAT_CHANNEL_CAPACITY);
+    let (tx, mut rx) = broadcast::channel(CONFIG.chat_channel_capacity);
 
     let mut rng = thread_rng();
     let mut messages: Vec<Message> = vec![];
 
     for _ in 0..50 {
         messages.push(Message {
-            id: generate_id().await,
-            author: generate_id().await,
-            timestamp: Local::now().timestamp_millis(),
-            content: generate_token().await, // token is just like a random string,
+            id: CONFIG.generate_id().await,
+            author: CONFIG.generate_id().await,
+            timestamp: OffsetDateTime::now_utc().unix_timestamp(),
+            content: CONFIG.generate_token().await, // token is just like a random string,
             replied_to: match rng.gen_bool(0.5) {
-                true => Some(generate_id().await),
+                true => Some(CONFIG.generate_id().await),
                 false => None
             }
         });
@@ -68,7 +72,7 @@ async fn messages() -> Result<(), Error> {
 fn rocket() -> Rocket<Build> {
     rocket::build()
         .attach(Chat::init())
-        .manage(Arc::new(broadcast::channel::<Message>(CHAT_CHANNEL_CAPACITY).0))
+        .manage(Arc::new(broadcast::channel::<Message>(CONFIG.chat_channel_capacity).0))
         .mount("/", routes![auth, create_user, send_chat, websocket])
-        .mount("/", FileServer::from(STATIC_PATH))
+        .mount("/", FileServer::from(CONFIG.static_path.clone()))
 }

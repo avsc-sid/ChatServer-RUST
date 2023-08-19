@@ -16,22 +16,19 @@ use rocket_db_pools::Database;
 
 use crate::{structs::*, routes::*};
 
-const STATIC_PATH: &str = "./static";
-const TOKEN_LEN: usize = 32;
-const CHAT_CHANNEL_CAPACITY: usize = 4096;
-const ID_MIN_VALUE: u32 = 100_000_000;
-const ID_MAX_VALUE: u32 = 1_000_000_000;
-const ALLOW_USER_CREATION: bool = true;
-
 #[rocket::main]
 async fn main() -> Result<(), RocketError> {
     dotenv::dotenv().ok();
+
+    let config = Config::init();
+    let static_path = config.static_path.to_owned();
     
     rocket::build()
         .attach(Chat::init())
-        .manage(Arc::new(broadcast::channel:: <Message>(CHAT_CHANNEL_CAPACITY).0))
+        .manage(Arc::new(broadcast::channel:: <Message>(config.chat_channel_capacity).0))
+        .manage(config)
         .mount("/", routes![auth, create_user, send_chat, websocket])
-        .mount("/", FileServer::from(STATIC_PATH))
+        .mount("/", FileServer::from(static_path))
         .ignite().await?
         .launch().await?;
 
