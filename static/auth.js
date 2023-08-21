@@ -13,10 +13,6 @@ var bcrypt = dcodeIO.bcrypt;
 
 // this function logs you out
 function logout() {
-	if (!document.cooke.includes("token=")) {
-		return;
-	} 
-
 	fetch("/auth", { method: "POST", body: `${Request.AUTH_LOGOUT}` });
 	window.location.href = "/";
 } 

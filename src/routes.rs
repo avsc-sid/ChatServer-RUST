@@ -5,12 +5,6 @@ use sha2::{Sha512, Digest};
 
 use crate::{*, structs::*, error::Error, utils::*};
 
-// this page isn't meant for websites to access.. auth.html will be replaced by logout.html if you
-// are logged in.
-#[get("/logout.html")]
-pub async fn logout_page() -> JsonResult {
-    Err(Error::NotFound)
-}
 
 #[post("/auth", data = "<auth>")]
 pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>, mut auth: String) -> JsonResult {
@@ -166,6 +160,32 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
         AuthRequests::None => Err(Error::NotFound)
     }
 }
+
+// this page isn't meant for websites to access.. auth.html will be replaced by logout.html if you
+// are logged in.
+#[get("/logout.html")]
+pub async fn logout_page() -> JsonResult {
+    Err(Error::NotFound)
+}
+
+// if logged in, return logout.html
+#[get("/auth.html")]
+pub async fn auth_page(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<NamedFile, Error> {
+    let token = jar.get_private("token");
+
+    if token.is_none() {
+        return Ok(NamedFile::open(format!("{}/auth.html", config.static_path)).await?);
+    }
+
+    let token = token.unwrap();
+    let token_value = token.value();
+
+    if token_exists!(token_value, db) {
+        Ok(NamedFile::open(format!("{}/logout.html", config.static_path)).await?)
+    } else {
+        Ok(NamedFile::open(format!("{}/auth.html", config.static_path)).await?)
+    }
+} 
 
 #[get("/chat.html")]
 pub async fn send_chat(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<Either<NamedFile, Redirect>, Error> {
