@@ -14,7 +14,7 @@ pub async fn logout_page_handler() -> JsonResult {
 
 #[post("/auth", data = "<auth>")]
 pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>, mut auth: String) -> JsonResult {
-    if auth.len() <= 1 {
+    if auth.is_empty() {
         return Err(Error::NotFound);
     }
 
