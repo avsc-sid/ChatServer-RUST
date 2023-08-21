@@ -5,6 +5,13 @@ use sha2::{Sha512, Digest};
 
 use crate::{*, structs::*, error::Error, utils::*};
 
+// this page isn't meant for websites to access.. auth.html will be replaced by logout.html if you
+// are logged in.
+#[get("/logout.html")]
+pub async fn logout_page_handler() -> JsonResult {
+    Err(Error::NotFound)
+}
+
 #[post("/auth", data = "<auth>")]
 pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>, mut auth: String) -> JsonResult {
     if auth.len() <= 1 {
@@ -37,13 +44,18 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
 
             // will compare received details with details stored in database
             let values = sqlx::query!(
-                "SELECT password, id FROM user WHERE username = ?;",
+                "SELECT password, id, status FROM user WHERE username = ?;",
                 json_data.username)
                 .fetch_optional(&mut *db)
                 .await?;
 
             if let Some(record) = values {
-                let (pswd, id): (Vec<u8>, _) = (record.password, record.id);
+                let (pswd, id, status): (Vec<u8>, _, _) = (record.password, record.id, record.status);
+                
+                if status == 0 {
+                    return Err(Error::Auth);
+                }
+
                 let pswd: String = {
                     let mut string = String::new();
 
@@ -97,6 +109,12 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
                 Err(Error::NotFound)
             }
         },
+        AuthRequests::Register => {
+            todo!()
+        },
+        AuthRequests::Logout => {
+            jar.remove_private(Cookie::named("token"));
+        },
         AuthRequests::None => Err(Error::NotFound)
     }
 }
@@ -116,18 +134,17 @@ pub async fn send_chat(mut db: Connection<Chat>, config: &State<Config>, jar: &C
 
     if token_exists!(token_value, db) {
         Ok(
-            Either::Right(Redirect::to(uri!("/auth.html?redirectTo=chat.html"))
+            Either::Left(NamedFile::open(format!("{}/chat.html", config.static_path)).await?
         ))
     } else {
         Ok(
-            Either::Left(NamedFile::open(format!("{}/chat.html", config.static_path)).await?
+            Either::Right(Redirect::to(uri!("/auth.html?redirectTo=chat.html"))
         ))
     }
 } 
 
 #[post("/chat/user", data = "<user>")]
 pub async fn create_user(mut db: Connection<Chat>, config: &State<Config>, user: Json<User>) -> JsonResult {
-    //TODO: dont handle this here
     if !config.allow_user_creation {
         return Err(Error::UserCreation);
     }
@@ -159,8 +176,8 @@ pub async fn create_user(mut db: Connection<Chat>, config: &State<Config>, user:
     };
 
     sqlx::query!(
-        "INSERT INTO user VALUES (?, ?, ?, ?, ?, 0)",
-        id, user.username, user.color, user.password, "TODO GENERATE SALT"
+        "INSERT INTO user VALUES (?, ?, ?, ?, ?, 0, ?)",
+        id, user.username, user.color, user.password, "TODO GENERATE SALT", "hi im an idiot! nice to meet you!"
     )
     .execute(&mut *db)
     .await?;
