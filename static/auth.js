@@ -1,3 +1,5 @@
+// this is javascript code
+
 const Request = {
 	AUTH_GET_SALT : 0,
 	AUTH_GET_TOKEN : 1,
@@ -11,7 +13,7 @@ var bcrypt = dcodeIO.bcrypt;
 
 // this function logs you out
 function logout() {
-	if (!document.cooke.includes("token=") {
+	if (!document.cooke.includes("token=")) {
 		return;
 	} 
 
@@ -78,5 +80,4 @@ function requestToken() {
 					window.location.href = redirectWhere || "/";
 				});
 		});
-	}
 }

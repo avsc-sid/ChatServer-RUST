@@ -73,6 +73,6 @@ fn rocket() -> Rocket<Build> {
     rocket::build()
         .attach(Chat::init())
         .manage(Arc::new(broadcast::channel::<Message>(CONFIG.chat_channel_capacity).0))
-        .mount("/", routes![auth, create_user, send_chat, websocket])
+        .mount("/", routes![auth, logout_page, send_chat, websocket])
         .mount("/", FileServer::from(CONFIG.static_path.clone()))
 }

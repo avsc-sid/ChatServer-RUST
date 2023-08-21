@@ -1,4 +1,4 @@
-use rocket::{serde::json::Json, futures::StreamExt, http::{CookieJar, Cookie, SameSite}, fs::NamedFile, time::{OffsetDateTime, Duration}, response::Redirect, Either};
+use rocket::{futures::StreamExt, http::{CookieJar, Cookie, SameSite}, fs::NamedFile, time::{OffsetDateTime, Duration}, response::Redirect, Either};
 use rocket_db_pools::Connection;
 use ws::Message::*;
 use sha2::{Sha512, Digest};
@@ -8,13 +8,14 @@ use crate::{*, structs::*, error::Error, utils::*};
 // this page isn't meant for websites to access.. auth.html will be replaced by logout.html if you
 // are logged in.
 #[get("/logout.html")]
-pub async fn logout_page_handler() -> JsonResult {
+pub async fn logout_page() -> JsonResult {
     Err(Error::NotFound)
 }
 
 #[post("/auth", data = "<auth>")]
 pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>, mut auth: String) -> JsonResult {
-    if auth.len() <= 1 {
+    // AuthRequests::Logout == "3"
+    if auth.len() <= 1 && auth != "3" {
         return Err(Error::NotFound);
     }
 
@@ -110,10 +111,57 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
             }
         },
         AuthRequests::Register => {
-            todo!()
+            if !config.allow_user_creation {
+                return Err(Error::UserCreation);
+            }
+            let user = serde_json::from_str::<User>(auth.as_str())?;
+        
+            let user_duplicates = sqlx::query!(
+                "SELECT username FROM user WHERE username = ?",
+                user.username
+            )
+            .fetch_all(&mut *db)
+            .await?;
+        
+            if user_duplicates.is_empty() {
+                return Err(Error::DuplicateUser)
+            }
+        
+            let id = loop {
+                let id = config.generate_id().await;
+        
+                let duplicates = sqlx::query!(
+                    "SELECT id FROM user WHERE id = ?",
+                    id
+                )
+                .fetch_all(&mut *db)
+                .await?;
+        
+                if duplicates.is_empty() {
+                    break id;
+                }
+            };
+        
+            sqlx::query!(
+                "INSERT INTO user VALUES (?, ?, ?, ?, ?, 0, ?)",
+                id, user.username, user.color, user.password, "TODO GENERATE SALT", "hi im an idiot! nice to meet you!"
+            )
+            .execute(&mut *db)
+            .await?;
+        
+            Ok(json!({
+                "status": 200,
+                "message": "Created user successfully",
+                "id": id
+            }))
         },
         AuthRequests::Logout => {
             jar.remove_private(Cookie::named("token"));
+
+            Ok(json!({
+                "status": 200,
+                "message": "Logged out of user successfully",
+            }))
         },
         AuthRequests::None => Err(Error::NotFound)
     }
@@ -142,52 +190,6 @@ pub async fn send_chat(mut db: Connection<Chat>, config: &State<Config>, jar: &C
         ))
     }
 } 
-
-#[post("/chat/user", data = "<user>")]
-pub async fn create_user(mut db: Connection<Chat>, config: &State<Config>, user: Json<User>) -> JsonResult {
-    if !config.allow_user_creation {
-        return Err(Error::UserCreation);
-    }
-
-    let user_duplicates = sqlx::query!(
-        "SELECT username FROM user WHERE username = ?",
-        user.username
-    )
-    .fetch_all(&mut *db)
-    .await?;
-
-    if user_duplicates.is_empty() {
-        return Err(Error::DuplicateUser)
-    }
-
-    let id = loop {
-        let id = config.generate_id().await;
-
-        let duplicates = sqlx::query!(
-            "SELECT id FROM user WHERE id = ?",
-            id
-        )
-        .fetch_all(&mut *db)
-        .await?;
-
-        if duplicates.is_empty() {
-            break id;
-        }
-    };
-
-    sqlx::query!(
-        "INSERT INTO user VALUES (?, ?, ?, ?, ?, 0, ?)",
-        id, user.username, user.color, user.password, "TODO GENERATE SALT", "hi im an idiot! nice to meet you!"
-    )
-    .execute(&mut *db)
-    .await?;
-
-    Ok(json!({
-        "status": 200,
-        "message": "Created user successfully",
-        "id": id
-    }))
-}
 
 #[get("/chat/ws")]
 pub async fn websocket(ws: ws::WebSocket, queue: &State<Arc<Sender<Message>>>, mut end: Shutdown) -> ws::Stream!['static] {

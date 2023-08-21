@@ -41,7 +41,7 @@ pub struct Message {
 impl Message {
     pub async fn _get_user(&self, mut db: Connection<Chat>) -> Result<User, Error>  {
         let user = sqlx::query!(
-            "SELECT username, color, password, status FROM user WHERE id = ?",
+            "SELECT username, color, password, status, description FROM user WHERE id = ?",
             self.author
         )
         .fetch_optional(&mut *db)
@@ -54,6 +54,7 @@ impl Message {
                 color: u.color as u32,
                 password: String::from_utf8(u.password).unwrap(),
                 status: u.status as u32,
+                description: u.description
             });
         }
 
@@ -93,8 +94,8 @@ pub struct User {
     pub password: String,
 
     #[serde(skip_deserializing)]
-    pub status: u32
-
+    pub status: u32,
+    pub description: String
 }
 
 #[derive(Debug, Clone, PartialEq)]
