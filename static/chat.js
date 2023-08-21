@@ -19,7 +19,7 @@ let socket = new WebSocket(DOMAIN + "/chat/ws"), // initializing the raw socket
     messageCount = 0, // amount of messages
     title = document.getElementById("title-block"), // change title when notif
     message = document.getElementById("message"), // the message field
-    reconnectButton = document.getElementById("reconnect"), // the verify button
+    reconnectButton = document.getElementById("reconnect"), // the reconnecting button
     sendButton = document.getElementById("send"), // the send button
     messages = document.getElementById("messages"), // selects the entire canvas
     form = document.getElementById("form"), // message field and send button
@@ -38,6 +38,13 @@ let socket = new WebSocket(DOMAIN + "/chat/ws"), // initializing the raw socket
     replyName = "",
     savedReply = "",
     deltaX = 0
+
+setupConnection();
+
+window.scrollTo(0, document.body.scrollHeight);
+
+if (document.body.scrollHeight - window.scrollY < calibratedFocus + 40)
+    window.scrollTo(0, document.body.scrollHeight)
 
 // when the user focuses on the window
 window.addEventListener("focus", _ => {
@@ -96,11 +103,10 @@ document.body.addEventListener("keydown", e => {
     message.focus();
 });
 
-window.scrollTo(0, document.body.scrollHeight);
 
 // all the socket listeners nested once the connection is established
 function setupConnection() {
-    socket.addEventListener("disconnect", (event) => {
+    socket.addEventListener("close", (event) => {
         console.log('disconnected')
         connected = 0
     });
@@ -108,10 +114,6 @@ function setupConnection() {
     socket.addEventListener("open", (event) => {
         connected = 1;
         console.log('connected');
-
-        if (reconnectButton.textContent == "Verified")
-            return;
-
     });
 
     socket.addEventListener("message", (event) => {
@@ -131,14 +133,9 @@ function setupConnection() {
                 updateToStart();
                 break;
 
-                socket.addEventListener("close", (event) => {
-                    console.log('disconnected')
-                    connected = 0
-                });
         }
     });
 }
-setupConnection();
 
 // when the message is submmited by the user 
 form.addEventListener('submit', function(e) {
@@ -159,8 +156,6 @@ form.addEventListener('submit', function(e) {
     send();
 });
 
-if (document.body.scrollHeight - window.scrollY < calibratedFocus + 40)
-    window.scrollTo(0, document.body.scrollHeight)
 
 function send() {
     if (message.value.length) {
@@ -315,8 +310,9 @@ function format(m) {
     m = m.replaceAll("<atsymbol>", "@​")
     let a = m.split(" ")
     for (let i = 0; i < a.length; i++) {
-        if (a[i].startsWith('https://')) a[i] = '</font><a href="' + a[i] + '" target="_blank">' + a[i] + '</a><font color="#DDD">'
-        if (a[i].startsWith('http://')) a[i] = '</font><a href="' + a[i] + '" target="_blank">' + a[i] + '</a><font color="#DDD">'
+        if (a[i].startsWith('https://') || a[i].startsWith('http://')) 
+			a[i] = '</font><a href="' + a[i] + '" target="_blank">' + a[i] + '</a><font color="#DDD">'
+
         //fixed
         //but i need to fix the other thing somewhere
         //otherwise it wont load
@@ -328,8 +324,8 @@ function format(m) {
 
 let noextras = /[^A-Za-z0-9]/g;
 
-function formatName(m) {
-    return m.replace(noextras, "");
+function formatName(name) {
+    return name.replace(noextras, "");
 }
 
 function formatDate(d) {
