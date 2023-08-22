@@ -30,12 +30,12 @@ pub fn u8_to_hex_string(b: &u8) -> [char; 2] {
 macro_rules! create_enums {
     ($($name:ident: [$($count:literal => $variants:ident),*]),+) => {
         $(
-            #[derive(Debug, Clone, PartialEq)]
+            #[derive(Debug, Clone, Copy, PartialEq)]
             pub enum $name {
                 $(
-                    $variants
+                    $variants = $count
                 ),*
-                ,None
+                ,None = -1
             }
             
             impl std::str::FromStr for $name {
@@ -52,14 +52,16 @@ macro_rules! create_enums {
 
             impl From<char> for $name {
                 fn from(value: char) -> Self {
-                    match value {
+                    match value as i8 - '0' as i8 {
                         $(
                             $count => Self::$variants,
                         )*
                         _ => Self::None
                     }
                 }
-            }  
+            }
+            
+
         )+
     }
 }
