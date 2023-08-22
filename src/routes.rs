@@ -5,11 +5,9 @@ use sha2::{Sha512, Digest};
 
 use crate::{*, structs::*, error::Error, utils::*};
 
-
 #[post("/auth", data = "<auth>")]
 pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>, mut auth: String) -> JsonResult {
-    // AuthRequests::Logout == "3"
-    if auth.len() <= 1 && auth != "3" {
+    if auth.len() <= 1 && auth != (AuthRequests::Logout as u8).to_string() {
         return Err(Error::NotFound);
     }
 
@@ -212,46 +210,61 @@ pub async fn send_chat(mut db: Connection<Chat>, config: &State<Config>, jar: &C
 } 
 
 #[get("/chat/ws")]
-pub async fn websocket(ws: ws::WebSocket, queue: &State<Arc<Sender<Message>>>, mut end: Shutdown) -> ws::Stream!['static] {
+pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, jar: &CookieJar<'_>, queue: &State<Arc<Sender<Message>>>, mut end: Shutdown) -> Result<ws::Stream!['static], Error> {
+    // checking if user is authenticated
+    let token = jar.get_private("token");
+
+    if let Some(t) = token {
+        let value = t.value();
+        if !token_exists!(value, db) {
+            return Err(Error::Auth);
+        }
+    } else {
+        return Err(Error::NotFound);
+    }
+    
+    // transmission and receiving messages
     let mut rx = queue.subscribe();
     let tx = Arc::clone(queue);
 
-    ws::Stream! { ws =>
-        let mut ws = ws;
+    Ok({
+        ws::Stream! { ws =>
+            let mut ws = ws;
 
-        loop {
-            select! {
-                // responding to the client
-                msg = ws.next() => match msg {
-                    Some(Ok(message)) => match message {
-                        // removed first char from t, will be able to deserialize json later
-                        Text(mut t) => match ChatRequests::from(t.remove(0)) {
-                            ChatRequests::ClientRelayMessage => {
-                                if let Ok(m) = serde_json::from_str::<Message>(t.as_str()) {
-                                    let _ = tx.send(m);
-                                }
-                            },
-                            _ => continue
-                        }
-                        Close(_) => break,
-                        _ => continue,
+            loop {
+                select! {
+                    // responding to the client
+                    msg = ws.next() => match msg {
+                        Some(Ok(message)) => match message {
+                            // removed first char from t, will be able to deserialize json later
+                            Text(mut t) => match ChatRequests::from(t.remove(0)) {
+                                ChatRequests::RelayedMessage => {
+                                    if let Ok(m) = serde_json::from_str::<Message>(t.as_str()) {
+                                        let _ = tx.send(m);
+                                    }
+                                },
+                                _ => continue
+                            }
+                            Close(_) => break,
+                            _ => continue,
 
+                        },
+                        _ => continue
                     },
-                    _ => continue
-                },
-                // sending messages to each receiver (client)
-                msg = rx.recv() => match msg {
-                    Ok(msg) => {
-                        yield match serde_json::to_string(&msg) {
-                            Ok(s) => format!("1{}", s).into(),
-                            Err(_) => break,
-                        };        
+                    // sending messages to each receiver (client)
+                    msg = rx.recv() => match msg {
+                        Ok(msg) => {
+                            yield match serde_json::to_string(&msg) {
+                                Ok(s) => format!("{}{}", ChatRequests::RelayedMessage as u8, s).into(),
+                                Err(_) => break,
+                            };        
+                        },
+                        Err(RecvError::Closed) => break,
+                        Err(RecvError::Lagged(_)) => continue,
                     },
-                    Err(RecvError::Closed) => break,
-                    Err(RecvError::Lagged(_)) => continue,
-                },
-                _ = &mut end => break,
-            };
+                    _ = &mut end => break,
+                };
+            }
         }
-    }
+    })
 }
