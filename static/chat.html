@@ -10,16 +10,20 @@
 
 <body>
 	<ul id="messages" style="list-style-type:none;">
+		<!--  so that messages always start at bottom --!>
 		<br><br><br><br><br><br><br><br><br><br>
 		<br><br><br><br><br><br><br><br><br><br>
 		<br><br><br><br><br><br><br><br><br><br>
 		<br><br><br><br><br><br><br><br><br><br>
 		<br><br><br><br><br><br><br><br><br><br>
-	</ul>helo groundgang fr<br><br>
-	<!--<input display="none" style="left:-5000px" autocomplete="false"></input>-->
-	<input onclick="setTimeout(_=>{window.scrollTo(0,document.body.scrollHeight)},500)" id="message"
-		autocomplete="off" placeholder="Enter a message"><button id="send">Send</button>
-	<button id="reconnect" onclick="reconnect()">Reconnect</button>
+	</ul><br>
+	<div id="messageButtons">
+		<!--<input display="none" style="left:-5000px" autocomplete="false"></input>-->
+		<input onclick="setTimeout(_=>{window.scrollTo(0,document.body.scrollHeight)},500)" id="message"
+			autocomplete="off" placeholder="Enter a message">
+		<button id="send" onclick="sendMessage()">Send</button>
+		<button id="reconnect" onclick="reconnect()">Reconnect</button>
+	</div>
 	<script src="/chat.js"></script>
 </body>
 

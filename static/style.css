@@ -88,7 +88,7 @@ ul { padding: 0 }
   }
 }
 
-#form {
+#messageButtons {
 		background: rgba(0, 0, 0, 0.15);
 		padding: 0.25rem;
 		position: fixed;
@@ -100,6 +100,9 @@ ul { padding: 0 }
     box-sizing: border-box;
     backdrop-filter: blur(10px);
     font-size: 20px;
+	width: 100%;
+	bottom: 0;
+	position: fixed;
 }
 
 #message {
@@ -126,16 +129,4 @@ ul { padding: 0 }
     border-radius: 5px;
     outline: none;
     color: #cad3f5;
-}
-#form2>input{
-  background:#494d64;
-  border-radius:5px;
-  border:none;
-  padding:3px;
-  outline:none;
-  color: #cad3f5;
-}
-
-#form2>input:focus{
-  outline:none
 }
