@@ -28,6 +28,8 @@ pub struct Auth {
 pub struct Message {
     #[serde(skip_deserializing)]
     pub id: u32,
+
+    #[serde(skip_deserializing)]
     pub author: u32,
 
     #[serde(skip_deserializing)]

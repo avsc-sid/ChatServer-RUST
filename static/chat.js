@@ -10,6 +10,7 @@ const Server = {
 const websocketUrl = ((window.location.protocol === "https:") ? "wss://" : "ws://") 
 	+ window.location.host + "/chat/ws";
 let socket = new WebSocket(websocketUrl);
+let user = {};
 
 setupConnection();
 
@@ -27,3 +28,6 @@ function setupConnection() {
 	} 
 } 
 
+document.getElementById("send").addEventListener("click", () => {
+	socket.send(Server.RELAYED_MESSAGE + JSON.stringify({content: document.getElementById("message").textContent}))
+})
