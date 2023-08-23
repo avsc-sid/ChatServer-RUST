@@ -30,10 +30,20 @@ pub struct Message {
     pub id: u32,
 
     #[serde(skip_deserializing)]
-    pub author: u32,
+    #[serde(rename = "authorId")]
+    pub author_id: u32,
+
+    #[serde(skip_deserializing)]
+    #[serde(rename = "authorName")]
+    pub author_name: String,
+
+    #[serde(skip_deserializing)]
+    #[serde(rename = "authorColor")]
+    pub author_color: u32,
 
     #[serde(skip_deserializing)]
     pub timestamp: i64,
+
     pub content: String,
 
     #[serde(rename = "repliedTo")]
@@ -44,14 +54,14 @@ impl Message {
     pub async fn _get_user(&self, mut db: Connection<Chat>) -> Result<User, Error>  {
         let user = sqlx::query!(
             "SELECT username, color, password, status, description FROM user WHERE id = ?",
-            self.author
+            self.author_id
         )
         .fetch_optional(&mut *db)
         .await?;
 
         if let Some(u) = user {
             return Ok(User {
-                id: self.author,
+                id: self.author_id,
                 username: u.username,
                 color: u.color as u32,
                 password: String::from_utf8(u.password).unwrap(),
@@ -73,13 +83,26 @@ impl Message {
 
         if let Some(m) = message_replied_to {
             let replied_to: Option<u32> = m.replied_to.map(|n| n as u32);
-            return Ok(Message {
-                id: self.replied_to.unwrap(),
-                author: m.author as u32,
-                timestamp: m.timestamp,
-                content: m.content,
-                replied_to
-            })
+            // get the information about the user as well, we dont need everything so dont call
+            // get_user
+            let user = sqlx::query!(
+                "SELECT username, color FROM user WHERE id = ?",
+                m.author
+            )
+            .fetch_optional(&mut *db)
+            .await?;
+
+            if let Some(u) = user {
+                return Ok(Message {
+                    id: self.replied_to.unwrap(),
+                    author_id: m.author as u32,
+                    author_color: u.color as u32,
+                    author_name: u.username,
+                    timestamp: m.timestamp,
+                    content: m.content,
+                    replied_to
+                });
+            }
         }
 
         Err(Error::NotFound)

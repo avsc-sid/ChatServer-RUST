@@ -213,10 +213,11 @@ pub async fn send_chat(mut db: Connection<Chat>, config: &State<Config>, jar: &C
 pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, jar: &CookieJar<'_>, queue: &State<Arc<Sender<Message>>>, mut end: Shutdown) -> Result<ws::Stream!['static], Error> {
     // checking if user is authenticated
     let token = jar.get_private("token");
+    let token_value;
 
     if let Some(t) = token {
-        let value = t.value();
-        if !token_exists!(value, db) {
+        token_value = t.value();
+        if !token_exists!(token_value, db) {
             return Err(Error::Auth);
         }
     } else {
@@ -233,14 +234,27 @@ pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, jar: &Cookie
 
             loop {
                 select! {
-                    // responding to the client
+                    // reading client's message
                     msg = ws.next() => match msg {
                         Some(Ok(message)) => match message {
                             // removed first char from t, will be able to deserialize json later
                             Text(mut t) => match ChatRequests::from(t.remove(0)) {
                                 ChatRequests::RelayedMessage => {
                                     if let Ok(m) = serde_json::from_str::<Message>(t.as_str()) {
-                                        let _ = tx.send(m);
+                                        // query here before broadcasting
+                                        // TODO: might be more efficient to not use token_exists!
+                                        // TODO: other user info as well
+                                        let user_info = sqlx::query!(
+                                            "SELECT user_id FROM token WHERE token = ?",
+                                            token_value
+                                        )
+                                        .fetch_one(&mut *db)
+                                        .await?;
+
+                                        if let Some(u) = user_info {
+                                            m.author_id = u.user_id;
+                                            let _ = tx.send(m);
+                                        } 
                                     }
                                 },
                                 _ => continue
@@ -251,9 +265,11 @@ pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, jar: &Cookie
                         },
                         _ => continue
                     },
+
                     // sending messages to each receiver (client)
                     msg = rx.recv() => match msg {
                         Ok(msg) => {
+                            // convert the json to string and send & handle errors
                             yield match serde_json::to_string(&msg) {
                                 Ok(s) => format!("{}{}", ChatRequests::RelayedMessage as u8, s).into(),
                                 Err(_) => break,
