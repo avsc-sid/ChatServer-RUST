@@ -44,11 +44,17 @@ function setupConnection() {
 	}
 
 	socket.onclose = function() {
-		// recreate websocket
+		// disable the button
 		reconnectButton.disabled = true;
+		reconnectButton.textContent = "Connecting...";
+
+		// recreate websocket
 		ws = null;
 		setTimeout(setupConnection, 5000);
+
+		// enable the button again
 		reconnectButton.disabled = false;
+		reconnectButton.textContent = "Reconnect";
 	} 
 } 
 
