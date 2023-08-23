@@ -45,16 +45,16 @@ function setupConnection() {
 
 	socket.onclose = function() {
 		// recreate websocket
+		reconnectButton.disabled = true;
 		ws = null;
 		setTimeout(setupConnection, 5000);
+		reconnectButton.disabled = false;
 	} 
 } 
 
 function reconnect() {
-	// idk why, but setupConnection() is automatically called here
-	reconnectButton.disabled = true;
+	// rest of handling happens when the onclose event is fired
 	socket.close();
-	reconnectButton.disabled = false;
 }
 
 function sendMessage() {
