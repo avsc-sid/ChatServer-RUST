@@ -147,7 +147,7 @@ impl Config {
         }
     }
 
-    pub async fn generate_token(&self) -> String {
+    pub fn generate_token(&self) -> String {
         rand::thread_rng()
             .sample_iter(&Alphanumeric)
             .take(self.token_len)
@@ -155,7 +155,7 @@ impl Config {
             .collect()
     }
     
-    pub async fn generate_id(&self) -> u32 {
+    pub fn generate_id(&self) -> u32 {
         rand::thread_rng()
             .gen_range(self.id_min_value..self.id_max_value
             )

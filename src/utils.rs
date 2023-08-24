@@ -86,9 +86,7 @@ macro_rules! token_exists {
             )
             .fetch_one(&mut *$db)
             .await?;
-
-            println!("{} tokens exist for {}", query.count, $token);
-    
+            
             query.count != 0
         }
     }

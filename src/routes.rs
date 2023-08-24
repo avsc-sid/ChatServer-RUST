@@ -69,7 +69,7 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
                 }
 
                 let token = loop {
-                    let token = config.generate_token().await;
+                    let token = config.generate_token();
 
                     if !token_exists!(token, db) {
                         break token;
@@ -120,7 +120,7 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
             }
         
             let id = loop {
-                let id = config.generate_id().await;
+                let id = config.generate_id();
         
                 let duplicates = sqlx::query!(
                     "SELECT id FROM user WHERE id = ?",
@@ -216,7 +216,7 @@ pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, jar: &Cookie
     let token_value;
 
     if let Some(t) = token {
-        token_value = t.value();
+        token_value = t.value().to_string();
         if !token_exists!(token_value, db) {
             return Err(Error::Auth);
         }
@@ -240,21 +240,36 @@ pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, jar: &Cookie
                             // removed first char from t, will be able to deserialize json later
                             Text(mut t) => match ChatRequests::from(t.remove(0)) {
                                 ChatRequests::RelayedMessage => {
-                                    if let Ok(m) = serde_json::from_str::<Message>(t.as_str()) {
+                                    if let Ok(mut m) = serde_json::from_str::<Message>(t.as_str()) {
                                         // query here before broadcasting
-                                        // TODO: might be more efficient to not use token_exists!
                                         // TODO: other user info as well
-                                        let user_info = sqlx::query!(
-                                            "SELECT user_id FROM token WHERE token = ?",
-                                            token_value
+                                        let user_id = sqlx::query!(
+                                            "SELECT user_id FROM token WHERE token = ?;",
+                                            token_value, 
                                         )
-                                        .fetch_one(&mut *db)
-                                        .await?;
+                                        .fetch_optional(&mut *db)
+                                        .await;
+                                        
 
-                                        if let Some(u) = user_info {
-                                            m.author_id = u.user_id;
+                                        if let Ok(Some(u)) = user_id {
+                                            let user_info = sqlx::query!(
+                                                "SELECT username, color FROM user WHERE id = ?;",
+                                                u.user_id
+                                            )
+                                            .fetch_one(&mut *db)
+                                            .await;
+
+                                            if let Ok(u) = user_info {
+                                                m.author_name = u.username;
+                                                m.author_color = u.color as u32;
+                                            }
+
+                                            m.author_id = u.user_id as u32;
+                                            m.timestamp = OffsetDateTime::now_utc().unix_timestamp();
+                                            println!("{:?}", m);    
                                             let _ = tx.send(m);
-                                        } 
+                                            println!("Success");
+                                        }
                                     }
                                 },
                                 _ => continue

@@ -37,12 +37,14 @@ async fn messages() -> Result<(), Error> {
 
     for _ in 0..50 {
         messages.push(Message {
-            id: CONFIG.generate_id().await,
-            author: CONFIG.generate_id().await,
+            id: CONFIG.generate_id(),
+            author_id: CONFIG.generate_id(),
+            author_name: CONFIG.generate_token(),
+            author_color: rng.gen(),
             timestamp: OffsetDateTime::now_utc().unix_timestamp(),
-            content: CONFIG.generate_token().await, // token is just like a random string,
+            content: CONFIG.generate_token(),
             replied_to: match rng.gen_bool(0.5) {
-                true => Some(CONFIG.generate_id().await),
+                true => Some(CONFIG.generate_id()),
                 false => None
             }
         });
