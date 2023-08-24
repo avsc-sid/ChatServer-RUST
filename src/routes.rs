@@ -199,7 +199,7 @@ pub async fn send_chat(mut db: Connection<Chat>, config: &State<Config>, jar: &C
 } 
 
 #[get("/chat/ws")]
-pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, jar: &CookieJar<'_>, queue: &State<Arc<Sender<Message>>>, mut end: Shutdown) -> Result<ws::Stream!['static], Error> {
+pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>, queue: &State<Arc<Sender<Message>>>, mut end: Shutdown) -> Result<ws::Stream!['static], Error> {
     // checking if user is authenticated
     let token = jar.get_private("token");
     let token_value;
@@ -217,74 +217,91 @@ pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, jar: &Cookie
     let mut rx = queue.subscribe();
     let tx = Arc::clone(queue);
 
+    let (min, max) = (config.id_min_value, config.id_max_value);
+
     Ok({
-        ws::Stream! { ws =>
-            let mut ws = ws;
+    ws::Stream! { ws =>
+        let mut ws = ws;
 
-            loop {
-                select! {
-                    // reading client's message
-                    msg = ws.next() => match msg {
-                        Some(Ok(message)) => match message {
-                            // removed first char from t, will be able to deserialize json later
-                            Text(mut t) => match ChatRequests::from(t.remove(0)) {
-                                ChatRequests::RelayedMessage => {
-                                    if let Ok(mut m) = serde_json::from_str::<Message>(t.as_str()) {
-                                        // query here before broadcasting
-                                        // TODO: other user info as well
-                                        let user_id = sqlx::query!(
-                                            "SELECT user_id FROM token WHERE token = ?;",
-                                            token_value, 
+        loop {
+            select! {
+                // reading client's message
+                msg = ws.next() => match msg {
+                    Some(Ok(message)) => match message {
+                        // removed first char from t, will be able to deserialize json later
+                        Text(mut t) => match ChatRequests::from(t.remove(0)) {
+                            ChatRequests::RelayedMessage => {
+                                if let Ok(mut m) = serde_json::from_str::<Message>(t.as_str()) {
+                                    // query here before broadcasting
+                                    // TODO: other user info as well
+                                    let message_id = loop {
+                                        let id = generate_id_with_range(min, max);
+                                        let duplicates = sqlx::query!(
+                                            "SELECT id FROM message WHERE id = ?",
+                                            id
                                         )
-                                        .fetch_optional(&mut *db)
+                                        .fetch_all(&mut *db)
                                         .await;
-                                        
 
-                                        if let Ok(Some(u)) = user_id {
-                                            let user_info = sqlx::query!(
-                                                "SELECT username, color FROM user WHERE id = ?;",
-                                                u.user_id
-                                            )
-                                            .fetch_one(&mut *db)
-                                            .await;
-
-                                            if let Ok(u) = user_info {
-                                                m.author_name = u.username;
-                                                m.author_color = u.color as u32;
+                                        if let Ok(d) = duplicates {
+                                            if d.is_empty() {
+                                                break id;
                                             }
-
-                                            m.author_id = u.user_id as u32;
-                                            m.timestamp = OffsetDateTime::now_utc().unix_timestamp();
-                                            println!("{:?}", m);    
-                                            let _ = tx.send(m);
-                                            println!("Success");
                                         }
+                                    };
+                                    m.id = message_id;
+
+                                    let user_id = sqlx::query!(
+                                        "SELECT user_id FROM token WHERE token = ?;",
+                                        token_value, 
+                                    )
+                                    .fetch_optional(&mut *db)
+                                    .await;
+                                    
+
+                                    if let Ok(Some(u)) = user_id {
+                                        let user_info = sqlx::query!(
+                                            "SELECT username, color FROM user WHERE id = ?;",
+                                            u.user_id
+                                        )
+                                        .fetch_one(&mut *db)
+                                        .await;
+
+                                        if let Ok(u) = user_info {
+                                            m.author_name = u.username;
+                                            m.author_color = u.color as u32;
+                                        }
+
+                                        m.author_id = u.user_id as u32;
+                                        m.timestamp = OffsetDateTime::now_utc().unix_timestamp();
+                                        let _ = tx.send(m);
                                     }
-                                },
-                                _ => continue
-                            }
-                            Close(_) => break,
-                            _ => continue,
+                                }
+                            },
+                            _ => continue
+                        }
+                        Close(_) => break,
+                        _ => continue,
 
-                        },
-                        _ => continue
                     },
+                    _ => continue
+                },
 
-                    // sending messages to each receiver (client)
-                    msg = rx.recv() => match msg {
-                        Ok(msg) => {
-                            // convert the json to string and send & handle errors
-                            yield match serde_json::to_string(&msg) {
-                                Ok(s) => format!("{}{}", ChatRequests::RelayedMessage as u8, s).into(),
-                                Err(_) => break,
-                            };        
-                        },
-                        Err(RecvError::Closed) => break,
-                        Err(RecvError::Lagged(_)) => continue,
+                // sending messages to each receiver (client)
+                msg = rx.recv() => match msg {
+                    Ok(msg) => {
+                        // convert the json to string and send & handle errors
+                        yield match serde_json::to_string(&msg) {
+                            Ok(s) => format!("{}{}", ChatRequests::RelayedMessage as u8, s).into(),
+                            Err(_) => break,
+                        };        
                     },
-                    _ = &mut end => break,
-                };
-            }
+                    Err(RecvError::Closed) => break,
+                    Err(RecvError::Lagged(_)) => continue,
+                },
+                _ = &mut end => break,
+            };
         }
+    }
     })
 }

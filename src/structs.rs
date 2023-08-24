@@ -1,8 +1,8 @@
-use rand::{Rng, distributions::Alphanumeric};
+use rand::{distributions::Alphanumeric, Rng};
 use rocket::serde::{json::Value, Deserialize, Serialize};
-use rocket_db_pools::{Database, Connection};
+use rocket_db_pools::{Connection, Database};
 
-use crate::{error::Error, create_enums, dotenv_get};
+use crate::{create_enums, dotenv_get, error::Error};
 
 pub type JsonResult = Result<Value, Error>;
 
@@ -20,7 +20,7 @@ pub struct Chat(sqlx::SqlitePool);
 #[serde(crate = "rocket::serde")]
 pub struct Auth {
     pub username: String,
-    pub password: String
+    pub password: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -47,13 +47,13 @@ pub struct Message {
     pub content: String,
 
     #[serde(rename = "repliedTo")]
-    pub replied_to: Option<u32>
+    pub replied_to: Option<u32>,
 }
 
 impl Message {
-    pub async fn _get_user(&self, mut db: Connection<Chat>) -> Result<User, Error>  {
+    pub async fn _get_user(&self, mut db: Connection<Chat>) -> Result<User, Error> {
         let user = sqlx::query!(
-            "SELECT username, color, password, salt, status, description FROM user WHERE id = ?",
+            "SELECT username, color, password, status, description FROM user WHERE id = ?",
             self.author_id
         )
         .fetch_optional(&mut *db)
@@ -65,16 +65,19 @@ impl Message {
                 username: u.username,
                 color: u.color as u32,
                 password: String::from_utf8(u.password).unwrap(),
-                salt: u.salt,
+                salt: "".into(), // other users do not need access to the salt
                 status: u.status as u32,
-                description: u.description
+                description: u.description,
             });
         }
 
         Err(Error::NotFound)
     }
 
-    pub async fn _get_message_replied_to(&self, mut db: Connection<Chat>) -> Result<Message, Error> {
+    pub async fn _get_message_replied_to(
+        &self,
+        mut db: Connection<Chat>,
+    ) -> Result<Message, Error> {
         let message_replied_to = sqlx::query!(
             "SELECT author, timestamp, content, replied_to FROM message WHERE id = ?",
             self.replied_to
@@ -86,12 +89,9 @@ impl Message {
             let replied_to: Option<u32> = m.replied_to.map(|n| n as u32);
             // get the information about the user as well, we dont need everything so dont call
             // get_user
-            let user = sqlx::query!(
-                "SELECT username, color FROM user WHERE id = ?",
-                m.author
-            )
-            .fetch_optional(&mut *db)
-            .await?;
+            let user = sqlx::query!("SELECT username, color FROM user WHERE id = ?", m.author)
+                .fetch_optional(&mut *db)
+                .await?;
 
             if let Some(u) = user {
                 return Ok(Message {
@@ -101,7 +101,7 @@ impl Message {
                     author_name: u.username,
                     timestamp: m.timestamp,
                     content: m.content,
-                    replied_to
+                    replied_to,
                 });
             }
         }
@@ -119,12 +119,14 @@ pub struct User {
     pub username: String,
     pub color: u32,
     pub password: String,
-    pub salt: String, 
+
+    #[serde(skip_serializing)]
+    pub salt: String,
 
     #[serde(skip_deserializing)]
     pub status: u32,
 
-    pub description: String
+    pub description: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -135,19 +137,19 @@ pub struct Config {
     pub id_min_value: u32,
     pub id_max_value: u32,
     pub allow_user_creation: bool,
-    pub domain: String
+    pub domain: String,
 }
 
 impl Config {
     pub fn init() -> Self {
         Self {
             static_path: dotenv_get!("STATIC_PATH"),
-            token_len: dotenv_get!("TOKEN_LEN", usize), 
+            token_len: dotenv_get!("TOKEN_LEN", usize),
             chat_channel_capacity: dotenv_get!("CHAT_CHANNEL_CAPACITY", usize),
             id_min_value: dotenv_get!("ID_MIN_VALUE", u32),
             id_max_value: dotenv_get!("ID_MAX_VALUE", u32),
             allow_user_creation: dotenv_get!("ALLOW_USER_CREATION", bool),
-            domain: dotenv_get!("DOMAIN")
+            domain: dotenv_get!("DOMAIN"),
         }
     }
 
@@ -158,10 +160,8 @@ impl Config {
             .map(char::from)
             .collect()
     }
-    
+
     pub fn generate_id(&self) -> u32 {
-        rand::thread_rng()
-            .gen_range(self.id_min_value..self.id_max_value
-            )
+        rand::thread_rng().gen_range(self.id_min_value..self.id_max_value)
     }
 }
