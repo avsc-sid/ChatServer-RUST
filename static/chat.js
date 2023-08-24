@@ -11,12 +11,21 @@ const websocketUrl = ((window.location.protocol === "https:") ? "wss://" : "ws:/
 	+ window.location.host + "/chat/ws";
 
 let socket = new WebSocket(websocketUrl);
-let messages = document.getElementById("messages"); // selects where messages are supposed to go
+let messages = document.getElementById("messageContainer"); // selects where messages are supposed to go
 let messageInput = document.getElementById("message"); // selects message field so 'Enter' can be a keypress
 let send = document.getElementById("send"); // selects send button to emulate key press
 let reconnectButton = document.getElementById("reconnect"); // selects reconnect to enable disable button as needed
 
 setupConnection();
+
+// colors in the database are stored as integers so converting to rgb is necessary
+function toColor(num) {
+    num >>>= 0;
+    var b = num & 0xFF,
+        g = (num & 0xFF00) >>> 8,
+        r = (num & 0xFF0000) >>> 16;
+    return "rgb(" + [r, g, b].join(",") + ")";
+}
 
 function setupConnection() {
 	socket = new WebSocket(websocketUrl);
@@ -37,8 +46,8 @@ function setupConnection() {
 
 				// the only messages the server sends will be messages from other users
 				messageElement = document.createElement("li");
-				messageElement.id = message.id;
-				messageElement.innerHTML = message.content;
+				messageElement.id = message["id"];
+				messageElement.innerHTML = `<span style="color: ${toColor(message["authorColor"])}" data="${message["authorId"]}">${message["authorName"]}</span>: ${message["content"]}`;
 
 				// append to messages
 				messages.appendChild(messageElement);

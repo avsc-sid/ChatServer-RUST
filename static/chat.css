@@ -37,7 +37,7 @@ body {
 
 
 @media screen and (min-width: 800px) {
-    #messages>li:hover {
+    #messages li:hover {
         background-color: #1d1d30;
     }
 
