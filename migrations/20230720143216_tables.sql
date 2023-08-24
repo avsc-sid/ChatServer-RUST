@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS "token" (
 
 CREATE TABLE IF NOT EXISTS "user" (
 	"id"	INTEGER NOT NULL UNIQUE,
-	"username"	TEXT NOT NULL UNIQUE,
+	"username"	TEXT NOT NULL,
 	"color"	INTEGER NOT NULL,
 	"password"	BLOB NOT NULL,
 	"salt" TEXT NOT NULL,
