@@ -21,6 +21,14 @@ setupConnection();
 function setupConnection() {
 	socket = new WebSocket(websocketUrl);
 
+	socket.onopen = () => {
+		reconnectButton.disabled = false;
+		reconnectButton.textContent = "Reconnect";
+
+		// scroll to the bottom, see latest messages
+		window.scrollTo(0, document.body.scrollHeight);
+	};
+
 	socket.onmessage = (event) => {
 		console.log("websocket message event: '" + event.data + "'");
 		switch (event.data.charAt(0)) {
@@ -44,17 +52,9 @@ function setupConnection() {
 	};
 
 	socket.onclose = () => {
-		// disable the button
-		reconnectButton.disabled = true;
-		reconnectButton.textContent = "Connecting...";
-
 		// recreate websocket
 		ws = null;
 		setTimeout(setupConnection, 5000);
-
-		// enable the button again
-		reconnectButton.disabled = false;
-		reconnectButton.textContent = "Reconnect";
 	};
 } 
 
@@ -68,6 +68,8 @@ send.addEventListener("click", () => {
 });
 
 reconnectButton.addEventListener("click", () => {
+	reconnectButton.textContent = "Connecting...";
+	reconnectButton.disabled = true;
 	// refer to onclose event handler
 	socket.close();
 });
