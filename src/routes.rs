@@ -64,7 +64,6 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
                 let hashed_sent_pswd = format!("{:x}", hashed_sent_pswd);
                 
                 if hashed_sent_pswd != pswd {
-                    println!("{} : {}", hashed_sent_pswd, pswd);
                     return Err(Error::Auth);
                 }
 
