@@ -3,7 +3,7 @@
 [debug]
 address = "127.0.0.1"
 port = 8888
-log_level = "debug"
+log_level = "normal"
 max_blocking = 32
 ident = "SkyClan"
 
