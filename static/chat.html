@@ -5,26 +5,27 @@
 	<title id="title-block">SkyChat alpha 0.0.1</title>
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<link id="statusDot" rel="icon" type="image/x-icon" href="logo.png">
-	<link rel="stylesheet" href="style.css">
+	<link rel="stylesheet" href="chat.css">
 </head>
 
 <body>
+	 <!--[if lt IE 7]>
+		Update your browser first
+	<![endif]-->
+
 	<ul id="messages" style="list-style-type:none;">
-		<!--  so that messages always start at bottom --!>
-		<br><br><br><br><br><br><br><br><br><br>
-		<br><br><br><br><br><br><br><br><br><br>
-		<br><br><br><br><br><br><br><br><br><br>
-		<br><br><br><br><br><br><br><br><br><br>
-		<br><br><br><br><br><br><br><br><br><br>
-	</ul><br>
+		<li>fwe</li>
+		<li>jeff</li>
+		<li>bill</li>
+	</ul>
 	<div id="messageButtons">
 		<!--<input display="none" style="left:-5000px" autocomplete="false"></input>-->
 		<input onclick="setTimeout(_=>{window.scrollTo(0,document.body.scrollHeight)},500)" id="message"
 			autocomplete="off" placeholder="Enter a message">
-		<button id="send" onclick="sendMessage()">Send</button>
-		<button id="reconnect" onclick="reconnect()">Reconnect</button>
+		<button id="send">Send</button>
+		<button id="reconnect">Reconnect</button>
 	</div>
-	<script src="/chat.js"></script>
+	<script src="chat.js" defer></script>
 </body>
 
 </html>

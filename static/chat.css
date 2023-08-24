@@ -1,0 +1,109 @@
+:root {
+    --bg: #24273a;
+    --button: #494d64;
+    --text-color: #cad3f5;
+    --font: Verdana, sans-serif;
+}
+
+body {
+    background: var(--bg);
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    color: var(--text-color);
+    overflow-x: hidden;
+}
+
+#messages {
+    height: 90%;
+    width: 100%;
+    display: flex;
+    flex: column-reverse;
+    list-style-type: none;
+}
+
+#messages li {
+    padding: 0.5rem 1rem;
+    margin: 10px 0;
+}
+
+#messages li::after {
+    content: "";
+    clear: both;
+    display: table;
+}
+
+@media screen and (min-width: 800px) {
+    #messages>li:hover {
+        background-color: #1d1d30;
+    }
+
+    ::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+        border-radius: 4px;
+        background-color: #1d1d30;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        border-radius: 4px;
+        background-color: #494d64;
+    }
+}
+
+#messageButtons {
+    background: rgba(0, 0, 0, 0.15);
+    padding: 0.25rem;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    height: 3rem;
+    box-sizing: border-box;
+    backdrop-filter: blur(10px);
+    font-size: 20px;
+    width: 100%;
+    bottom: 0;
+    position: fixed;
+}
+
+#message {
+    background: #494d64;
+    border: none;
+    padding: 0 1rem;
+    flex-grow: 1;
+    border-radius: 0.25rem;
+    margin: 0.25rem;
+    color: #cad3f5;
+    font-size: 17px;
+}
+
+#message:focus {
+    outline: none;
+    color: #cad3f5;
+}
+
+div>button {
+    background: #494d64;
+    border: none;
+    padding: 0 1rem;
+    margin: 0.25rem;
+    border-radius: 5px;
+    outline: none;
+    color: #cad3f5;
+}
+
+span {
+    background-color: var(--button);
+    border-radius: 5px;
+    padding: 3px;
+    font-size: 15px;
+}
+

@@ -12,7 +12,7 @@ const websocketUrl = ((window.location.protocol === "https:") ? "wss://" : "ws:/
 
 let socket = new WebSocket(websocketUrl);
 let messages = document.getElementById("messages"); // selects where messages are supposed to go
-let message = document.getElementById("message"); // selects message field so 'Enter' can be a keypress
+let messageInput = document.getElementById("message"); // selects message field so 'Enter' can be a keypress
 let send = document.getElementById("send"); // selects send button to emulate key press
 let reconnectButton = document.getElementById("reconnect"); // selects reconnect to enable disable button as needed
 
@@ -21,7 +21,7 @@ setupConnection();
 function setupConnection() {
 	socket = new WebSocket(websocketUrl);
 
-	socket.onmessage = function(event) {
+	socket.onmessage = (event) => {
 		console.log("websocket message event: '" + event.data + "'");
 		switch (event.data.charAt(0)) {
 			case Messages.RELAY_MESSAGE:
@@ -41,9 +41,9 @@ function setupConnection() {
 			default:
 				console.log("Don't know how to handle this message.");
 		}
-	}
+	};
 
-	socket.onclose = function() {
+	socket.onclose = () => {
 		// disable the button
 		reconnectButton.disabled = true;
 		reconnectButton.textContent = "Connecting...";
@@ -55,32 +55,33 @@ function setupConnection() {
 		// enable the button again
 		reconnectButton.disabled = false;
 		reconnectButton.textContent = "Reconnect";
-	} 
+	};
 } 
 
-function reconnect() {
-	// rest of handling happens when the onclose event is fired
-	socket.close();
-}
-
-function sendMessage() {
-	if (message.value != "") {
+send.addEventListener("click", () => {
+	if (messageInput.value != "") {
 		socket.send(Messages.RELAY_MESSAGE + JSON.stringify({
-			content: document.getElementById("message").value
+			content: messageInput.value
 		}));
+		messageInput.value = "";
 	} 
-	message.value = "";
-}
+});
+
+reconnectButton.addEventListener("click", () => {
+	// refer to onclose event handler
+	socket.close();
+});
 
 // listen for keypresses so we can record 'Enter'
-message.addEventListener("keypress", function(event) {
+messageInput.addEventListener("keypress", function(event) {
 	if (event.key === "Enter") {
 		event.preventDefault(); // cancel default operation
+		messageInput.focus();
 		send.click();
 	}
 });
 
 // automatic focus on message field if you start typing
 document.body.addEventListener("keydown", function(event) {
-	message.focus();
+	messageInput.focus();
 });
