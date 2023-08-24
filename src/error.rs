@@ -8,9 +8,6 @@ pub enum Error {
     #[error("Invalid credentials or token")]
     Auth,
 
-    #[error("This username is already taken")]
-    DuplicateUser,
-
     #[error("Internal server error")]
     FileSystem(#[from] tokio::io::Error),
 
@@ -37,12 +34,6 @@ impl<'r> Responder<'r, 'r> for Error {
                 "status": 403,
                 "error": "Forbidden",
                 "message": "Invalid credentials or token"
-            }),
-
-            Self::DuplicateUser => json!({
-                "status": 403,
-                "error": "Forbidden",
-                "message": "This username is already taken"
             }),
 
             Self::FileSystem(_) => json!({

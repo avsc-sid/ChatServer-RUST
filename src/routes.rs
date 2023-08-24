@@ -107,17 +107,7 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
             }
             let user = serde_json::from_str::<User>(auth.as_str())?;
         
-            let user_duplicates = sqlx::query!(
-                "SELECT username FROM user WHERE username = ?",
-                user.username
-            )
-            .fetch_all(&mut *db)
-            .await?;
-        
-            if user_duplicates.is_empty() {
-                return Err(Error::DuplicateUser)
-            }
-        
+            // generate a unique ID
             let id = loop {
                 let id = config.generate_id();
         
@@ -134,8 +124,8 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
             };
         
             sqlx::query!(
-                "INSERT INTO user VALUES (?, ?, ?, ?, ?, 0, ?)",
-                id, user.username, user.color, user.password, "TODO GENERATE SALT", "hi im an idiot! nice to meet you!"
+                "INSERT INTO user VALUES (?, ?, ?, ?, ?, ?, ?)",
+                id, user.username, user.color, user.password, user.salt, UserStatus::Unauthorized as u8, user.description
             )
             .execute(&mut *db)
             .await?;
