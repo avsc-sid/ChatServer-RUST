@@ -77,3 +77,8 @@ function requestToken() {
 				});
 		});
 }
+
+// this function registers a new user for you, awaiting manual approval
+function register() {
+	// user, color, password, salt, description 
+} 
