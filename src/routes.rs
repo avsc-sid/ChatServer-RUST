@@ -278,6 +278,9 @@ pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, config: &Sta
                                     }
                                 }
                             },
+                            ChatRequests::LoadMoreMessages => {
+                                todo!()
+                            },
                             _ => continue
                         }
                         Close(_) => break,

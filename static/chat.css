@@ -1,8 +1,10 @@
 :root {
     --bg: #24273a;
     --button: #494d64;
+    --button-bg: #1f2131;
     --text-color: #cad3f5;
     --font: Verdana, sans-serif;
+    --span-font: Consolas, monospace;
 }
 
 body {
@@ -16,11 +18,11 @@ body {
     height: 100vh;
     color: var(--text-color);
     overflow-x: hidden;
+    font-family: var(--font);
 }
 
 #messages {
     position: static;
-    bottom: 90%;
     width: 100%;
     list-style-type: none;
     vertical-align: bottom;
@@ -62,7 +64,7 @@ body {
 }
 
 #messageButtons {
-    background: rgba(0, 0, 0, 0.15);
+    background: var(--button-bg);
     padding: 0.25rem;
     position: fixed;
     bottom: 0;
@@ -71,7 +73,6 @@ body {
     display: flex;
     height: 3rem;
     box-sizing: border-box;
-    backdrop-filter: blur(10px);
     font-size: 20px;
     width: 100%;
     bottom: 0;
@@ -86,7 +87,7 @@ body {
     border-radius: 0.25rem;
     margin: 0.25rem;
     color: #cad3f5;
-    font-size: 17px;
+    font-size: 1.2rem;
 }
 
 #message:focus {
@@ -106,9 +107,11 @@ div>button {
 
 span {
     background-color: var(--button);
+    font-family: var(--span-font);
     border-radius: 5px;
     padding: 3px;
-    font-size: 15px;
+    font-size: 1rem;
+    filter: brightness(120%);
 }
 
 .space {
