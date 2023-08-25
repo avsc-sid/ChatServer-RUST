@@ -1,28 +1,25 @@
 // this is javascript code
 
 const Request = {
-	AUTH_GET_SALT : 0,
-	AUTH_GET_TOKEN : 1,
-	AUTH_REGISTER : 2,
-	AUTH_LOGOUT : 3
+	GET_SALT : 0,
+	GET_TOKEN : 1,
+	REGISTER : 2,
+	LOGOUT : 3
 };
 
 const COOKIE_EXPIRE = 2592000; // 30 days
+const HASH_ITERATIONS = 10; // bcrypt will encode each hash saying it should iterate 10 times.
 var passWrongTimes = 0;
 var bcrypt = dcodeIO.bcrypt;
 
 // this function logs you out
 function logout() {
-	fetch("/auth", { method: "POST", body: `${Request.AUTH_LOGOUT}` });
+	fetch("/auth", { method: "POST", body: `${Request.LOGOUT}` });
 	window.location.href = "/";
 } 
 
 // this function requests a token and stores it in cookies.
 function requestToken() {
-	if (document.cookie.includes("token=")) {
-		return;
-	}
-
 	const username = document.getElementById("username");
 	const password = document.getElementById("password");
 	const failed = document.getElementById("failed");
@@ -38,7 +35,7 @@ function requestToken() {
 	let token;
 			
 	// first obtain the salt from the server to hash with
-	salt = fetch("/auth", { method: "POST", body: `${Request.AUTH_GET_SALT}${username.value}` })
+	salt = fetch("/auth", { method: "POST", body: `${Request.GET_SALT}${username.value}` })
 		.then((data) => data.json())
 		.then((data) => {
 			salt = data["salt"];
@@ -55,7 +52,7 @@ function requestToken() {
 			console.log(hashedPassword)
 
 			// obtain the token
-			fetch("/auth", { method: "POST", body: `${Request.AUTH_GET_TOKEN}${JSON.stringify({
+			fetch("/auth", { method: "POST", body: `${Request.GET_TOKEN}${JSON.stringify({
 				"username" : username.value,
 				"password" : hashedPassword
 			})}` })
@@ -80,5 +77,23 @@ function requestToken() {
 
 // this function registers a new user for you, awaiting manual approval
 function register() {
-	// user, color, password, salt, description 
+	let realname = document.getElementById("realname"); // concatted with description 
+	let prefix = document.getElementById("prefix"); // prefix to form username
+	let color = document.getElementById("color"); // color of username
+	let password = document.getElementById("password"); // password to be hashed
+	let description = document.getElementById("description"); // their description
+	let salt = bcrypt.genSaltSync(HASH_ITERATIONS); // generate the salt
+
+	// hash the password
+	let hashedPassword = bcrypt.hashSync(password.value, salt);
+
+	// send prefix over as username, server will handle it
+	fetch("/auth", { method: "POST", body: `${Request.REGISTER}${JSON.stringify({
+		"username" : prefix.value, 
+		"password" : hashedPassword,
+		"color" : color.value,
+		"description" : `I'm ${realname.value}. ${description.value}`,
+		"salt" : salt
+	})}` });
+	document.write("<h1>If approved, you can login within 24 hours. Go <a href="/">home</a></h1>");
 } 

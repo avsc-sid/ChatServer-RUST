@@ -106,6 +106,7 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
                 return Err(Error::UserCreation);
             }
             let user = serde_json::from_str::<User>(auth.as_str())?;
+            let username = format!("{}kit", user.username);
         
             // generate a unique ID
             let id = loop {
@@ -122,10 +123,10 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
                     break id;
                 }
             };
-        
+
             sqlx::query!(
                 "INSERT INTO user VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id, user.username, user.color, user.password, user.salt, UserStatus::Unauthorized as u8, user.description
+                id, username, user.color, user.password, user.salt, UserStatus::Unauthorized as u8, user.description
             )
             .execute(&mut *db)
             .await?;
