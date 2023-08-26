@@ -41,15 +41,12 @@ function requestToken() {
 			salt = data["salt"];
 			// if there is no salt, quit
 			if (!salt) {
-				console.log("salt failed")
 				failed.textContent = `Incorrect username or password (${++passWrongTimes})`;
 				return;
 			}
 
 			// hash password with the salt
 			hashedPassword = bcrypt.hashSync(password.value, salt);
-
-			console.log(hashedPassword)
 
 			// obtain the token
 			fetch("/auth", { method: "POST", body: `${Request.GET_TOKEN}${JSON.stringify({
@@ -62,7 +59,6 @@ function requestToken() {
 								
 					// if there is no token, quit
 					if (!token) {
-						console.log("token failed")
 						failed.textContent = `Incorrect username or password (${++passWrongTimes})`;
 						return;
 					}

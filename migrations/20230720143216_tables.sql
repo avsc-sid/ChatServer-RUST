@@ -27,13 +27,13 @@ CREATE TABLE IF NOT EXISTS "token" (
     FOREIGN KEY("user_id") REFERENCES "user"("id") ON DELETE CASCADE
 );
 
+-- id is only for storing the author in messages which saves memory
 CREATE TABLE IF NOT EXISTS "user" (
-	"id"	INTEGER NOT NULL UNIQUE,
+	"id"	INTEGER NOT NULL PRIMARY KEY,
 	"username"	TEXT NOT NULL UNIQUE,
 	"color"	INTEGER NOT NULL,
 	"password"	BLOB NOT NULL,
 	"salt" TEXT NOT NULL,
 	"status" INTEGER NOT NULL,
-	"description" TEXT NOT NULL,
-	PRIMARY KEY("id")
+	"description" TEXT NOT NULL
 );

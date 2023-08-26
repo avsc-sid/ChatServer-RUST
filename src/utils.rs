@@ -75,16 +75,16 @@ macro_rules! create_enums {
 #[macro_export]
 macro_rules! dotenv_get {
     ($var:expr) => {
-        dotenv::var($var).expect(format!("Missing {} environmental variable", $var).as_str())
+        dotenv::var($var).expect(concat!("Missing ", $var, " environmental variable"))
     };
     ($var:expr, $parse_as:ty) => {
-        dotenv::var($var).expect(format!("Missing {} environmental variable", $var).as_str()).parse::<$parse_as>().expect(format!("{} must be valid {}", $var, stringify!($parse_as)).as_str())
+        dotenv::var($var).expect(concat!("Missing ", $var, " environmental variable")).parse::<$parse_as>().expect(concat!($var, " must be valid ", stringify!($parse_as)))
     }
 }
 
 #[macro_export]
-macro_rules! token_exists {
-    ($token:expr, $db:expr) => {
+macro_rules! db_exists {
+    (token: $token:expr, $db:expr) => {
         {
             let query = sqlx::query!(
                 "SELECT COUNT(token) AS count FROM token WHERE token = ?;",
@@ -93,7 +93,31 @@ macro_rules! token_exists {
             .fetch_one(&mut *$db)
             .await?;
 
-            query.count != 0
+            query.count > 0
         }
-    }
+    };
+    (id: $id:expr, $db:expr) => {
+        {
+            let query = sqlx::query!(
+                "SELECT COUNT(id) AS count FROM user WHERE id = ?;",
+                $id
+            )
+            .fetch_one(&mut *$db)
+            .await?;
+
+            query.count > 0    
+        }
+    };
+    (username: $username:expr, $db:expr) => {
+        {
+            let query = sqlx::query!(
+                "SELECT COUNT(username) AS count FROM user WHERE username = ?;",
+                $username
+            )
+            .fetch_one(&mut *$db)
+            .await?;
+
+            query.count > 0    
+        }
+    };
 }

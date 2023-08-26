@@ -1,4 +1,4 @@
-use rocket::{futures::StreamExt, http::{CookieJar, Cookie, SameSite}, fs::NamedFile, time::{OffsetDateTime, Duration}, response::Redirect, Either};
+use rocket::{futures::StreamExt, http::{CookieJar, Cookie, SameSite}, fs::NamedFile, time::{OffsetDateTime, Duration}, response::{Redirect, content::RawHtml}, Either};
 use rocket_db_pools::Connection;
 use ws::Message::*;
 use sha2::{Sha512, Digest};
@@ -70,7 +70,7 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
                 let token = loop {
                     let token = config.generate_token();
 
-                    if !token_exists!(token, db) {
+                    if !db_exists!(token: token, db) {
                         break token;
                     }
                 };
@@ -107,19 +107,16 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
             }
             let user = serde_json::from_str::<User>(auth.as_str())?;
             let username = format!("{}kit", user.username);
+
+            if db_exists!(username: username, db) {
+                return Err(Error::UserCreation);
+            }
         
             // generate a unique ID
             let id = loop {
                 let id = config.generate_id();
         
-                let duplicates = sqlx::query!(
-                    "SELECT id FROM user WHERE id = ?",
-                    id
-                )
-                .fetch_all(&mut *db)
-                .await?;
-        
-                if duplicates.is_empty() {
+                if !db_exists!(id: id, db) {
                     break id;
                 }
             };
@@ -154,12 +151,12 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
 
 // this page is dynamically generated HTML that serves as an admin console
 #[get("/admin.html")]
-pub async fn admin_page(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<Either<NamedFile, String>, Error> {
+pub async fn admin_page(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<Either<NamedFile, RawHtml<String>>, Error> {
     // check if logged in
     let token = jar.get_private("token");
 
     if token.is_none() {
-        return Ok(NamedFile::open(format!("{}/auth.html", config.static_path)).await?);
+        return Ok(Either::Left(NamedFile::open(format!("{}/auth.html", config.static_path)).await?));
     }
 
     let token = token.unwrap();
@@ -214,7 +211,7 @@ pub async fn auth_page(mut db: Connection<Chat>, config: &State<Config>, jar: &C
     let token = token.unwrap();
     let token_value = token.value();
 
-    if token_exists!(token_value, db) {
+    if db_exists!(token: token_value, db) {
         Ok(NamedFile::open(format!("{}/logout.html", config.static_path)).await?)
     } else {
         Ok(NamedFile::open(format!("{}/auth.html", config.static_path)).await?)
@@ -235,7 +232,7 @@ pub async fn send_chat(mut db: Connection<Chat>, config: &State<Config>, jar: &C
     let token = token.unwrap();
     let token_value = token.value();
 
-    if token_exists!(token_value, db) {
+    if db_exists!(token: token_value, db) {
         Ok(
             Either::Left(NamedFile::open(format!("{}/chat.html", config.static_path)).await?
         ))
@@ -254,7 +251,7 @@ pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, config: &Sta
 
     if let Some(t) = token {
         token_value = t.value().to_string();
-        if !token_exists!(token_value, db) {
+        if !db_exists!(token: token_value, db) {
             return Err(Error::Auth);
         }
     } else {
