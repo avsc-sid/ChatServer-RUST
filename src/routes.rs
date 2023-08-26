@@ -201,6 +201,7 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result
         <p><b>Warning:</b>Passing incorrect values can corrupt the database.</p>
         <table>
             <tr>
+                <th>Delete?</th>
                 <th>Username</th>
                 <th>Color</th>
                 <th>Password</th>
@@ -220,16 +221,35 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result
         html_to_return.push_str(
             &format!(r#"
 <tr>
+    <td><button onclick="delete({0})">Delete</button></td>
     <td><input id="{0}" placeholder="{1}"></input></td>
     <td><input id="{0}" placeholder="{2}"></input></td>
     <td><input id="{0}" placeholder="password"></input></td>
     <td><input id="{0}" placeholder="{3}"></input></td>
-    <td><input id="{0}" placeholder="{4}"></input></td>
+    <td><input id="{0}" placeholder="{4}" size="40"></input></td>
 <tr>
             "#,
             user.id, user.username, user.color, user.status, user.description)
         );
     }
+
+    // add one extra row in case admin wants to make new user
+    html_to_return.push_str(r#"
+<tr>
+    <td><button onclick="createuser()">Create</button></td>
+    <td><input id="new" placeholder="name"></input></td>
+    <td><input id="new" placeholder="color"></input></td>
+    <td><input id="new" placeholder="password"></input></td>
+    <td><input id="new" placeholder="status"></input></td>
+    <td><input id="new" placeholder="description" size="40"></input></td>
+<tr>
+
+<button onclick="update()">Update</button>
+
+</table>
+</body>
+</html>
+    "#);
 
     Ok(Either::Right(RawHtml(html_to_return)))
 } 
