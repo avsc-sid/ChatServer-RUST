@@ -151,6 +151,49 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
     }
 }
 
+
+// this page is dynamically generated HTML that serves as an admin console
+#[get("/admin.html")]
+pub async fn admin_page(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<Either<NamedFile, String>, Error> {
+    // check if logged in
+    let token = jar.get_private("token");
+
+    if token.is_none() {
+        return Ok(NamedFile::open(format!("{}/auth.html", config.static_path)).await?);
+    }
+
+    let token = token.unwrap();
+    let token_value = token.value();
+
+    // get the user id first
+    let user_info = sqlx::query!(
+        "SELECT user_id FROM token WHERE token = ?;",
+        token_value 
+    )
+    .fetch_optional(&mut *db)
+    .await;
+
+    if let Ok(Some(u)) = user_info {
+        // now, are they an admin?
+        let admin = sqlx::query!(
+            "SELECT status FROM user WHERE id = ?;",
+            u.user_id
+        )
+        .fetch_optional(&mut *db)
+        .await;
+
+        // if they are not admin
+        if let Ok(Some(status)) = admin {
+            if status.status <= UserStatus::Admin as i64 || status.status >= UserStatus::Mediator as i64 {
+                return Err(Error::NotFound);
+            }
+        }
+    } 
+    
+    // now, lets start generating some html.
+    todo!("use PRAGMA table_info(user); and do the bits thing for UserStatus and use <table>");
+} 
+
 // this page isn't meant for websites to access.. auth.html will be replaced by logout.html if you
 // are logged in.
 #[get("/logout.html")]
@@ -161,6 +204,7 @@ pub async fn logout_page() -> JsonResult {
 // if logged in, return logout.html
 #[get("/auth.html")]
 pub async fn auth_page(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<NamedFile, Error> {
+    // check if logged in
     let token = jar.get_private("token");
 
     if token.is_none() {
@@ -177,6 +221,7 @@ pub async fn auth_page(mut db: Connection<Chat>, config: &State<Config>, jar: &C
     }
 } 
 
+// only allow access to this page if logged in
 #[get("/chat.html")]
 pub async fn send_chat(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<Either<NamedFile, Redirect>, Error> {
     let token = jar.get_private("token");
@@ -235,6 +280,7 @@ pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, config: &Sta
                         Text(mut t) => match ChatRequests::from(t.remove(0)) {
                             ChatRequests::RelayedMessage => {
                                 if let Ok(mut m) = serde_json::from_str::<Message>(t.as_str()) {
+                                    // query here before broadcasting
                                     let message_id = loop {
                                         let id = generate_id_with_range(min, max);
                                         let duplicates = sqlx::query!(
