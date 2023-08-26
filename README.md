@@ -10,8 +10,10 @@ these are all todo, but:
 4. each member has a homepage: so each member can introduce themselves
 5. projects: stuff made for skyclan
 
+In addition, we want to include better legacy support and noscript support. This will be completed after the features above are in a reasonably stable state.
+
 ## Install
-This has been configured to work pretty well even if it is hosted on a relative path, but just `cargo run` will get the job done. This is used with nginx.
+This has been configured to work pretty well even if it is hosted on a relative path, but just `cargo run -r` will get the job done. This is used with nginx.
 
 ## Note
 this is very specific for skyclan's purposes and it is highly unlikely you will ever use this. but the source code is available.
