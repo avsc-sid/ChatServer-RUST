@@ -9,7 +9,9 @@ pub type JsonResult = Result<Value, Error>;
 create_enums! {
     AuthRequests: [0 => RequestSalt, 1 => GenerateToken, 2 => Register, 3 => Logout],
     ChatRequests: [0 => RelayedMessage, 1 => IsAlive, 2 => JumpToStart, 3 => LoadMoreMessages],
-    UserStatus: [0 => Unauthorized, 1 => Admin, 2 => Leader, 3 => Deputy, 4 => Healer, 5 => Mediator, 6 => SeniorWarrior, 7 => Warrior, 8 => Apprentice, 9 => Kit]
+
+    // admins have a negative status
+    UserStatus: [0 => Unauthorized, 1 => Leader, 2 => Deputy, 3 => Healer, 4 => Mediator, 5 => SeniorWarrior, 6 => Warrior, 7 => Apprentice, 8 => Kit]
 }
 
 #[derive(Database)]
@@ -66,7 +68,7 @@ impl Message {
                 color: u.color as u32,
                 password: String::from_utf8(u.password).unwrap(),
                 salt: "".into(), // other users do not need access to the salt
-                status: u.status as u32,
+                status: u.status as i8,
                 description: u.description,
             });
         }
@@ -124,7 +126,7 @@ pub struct User {
     pub salt: String,
 
     #[serde(skip_deserializing)]
-    pub status: u32,
+    pub status: i8,
 
     pub description: String,
 }
