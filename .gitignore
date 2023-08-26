@@ -3,3 +3,4 @@ main.sqlite
 main.sqlite-shm
 main.sqlite-wal
 .env
+nohup.out
