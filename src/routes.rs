@@ -196,6 +196,7 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result
 <html>
     <head>
         <title>Administrative Console</title>
+        <script src="admin.js"></script>
     </head>
     <body>
         <p><b>Warning:</b>Passing incorrect values can corrupt the database.</p>
