@@ -1,4 +1,4 @@
-use rocket::{futures::StreamExt, http::{CookieJar, Cookie, SameSite}, fs::NamedFile, time::{OffsetDateTime, Duration}, response::Redirect, Either};
+use rocket::{futures::StreamExt, http::{CookieJar, Cookie, SameSite}, fs::NamedFile, time::{OffsetDateTime, Duration}, response::{Redirect, content::RawHtml}, Either};
 use rocket_db_pools::Connection;
 use ws::Message::*;
 use sha2::{Sha512, Digest};
@@ -154,12 +154,13 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
 
 // this page is dynamically generated HTML that serves as an admin console
 #[get("/admin.html")]
-pub async fn admin_page(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<Either<NamedFile, String>, Error> {
+pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> 
+                            Result<Either<Redirect, RawHtml<String>>, Error> {
     // check if logged in
     let token = jar.get_private("token");
 
     if token.is_none() {
-        return Ok(NamedFile::open(format!("{}/auth.html", config.static_path)).await?);
+        return Ok(Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))));
     }
 
     let token = token.unwrap();
@@ -184,14 +185,61 @@ pub async fn admin_page(mut db: Connection<Chat>, config: &State<Config>, jar: &
 
         // if they are not admin
         if let Ok(Some(status)) = admin {
-            if status.status <= UserStatus::Admin as i64 || status.status >= UserStatus::Mediator as i64 {
-                return Err(Error::NotFound);
+            // admin is all negative integers
+            if status.status >= 0 {
+                return Error::NotFound;
             }
         }
     } 
     
-    // now, lets start generating some html.
-    todo!("use PRAGMA table_info(user); and do the bits thing for UserStatus and use <table>");
+    /* now, lets start generating some html */
+    
+    // make the header before we insert columns using sql
+    let mut html_to_return = String::from(r#"
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Administrative Console</title>
+    </head>
+    <body>
+        <p><b>Warning:</b>Passing incorrect values can corrupt the database.</p>
+        <table>
+            <tr>
+                <th>Username</th>
+                <th>Color</th>
+                <th>Password</th>
+                <th>Status</th>
+                <th>Description</th>
+            </tr>
+                                          "#);
+
+    // now lets add the actual rows
+    let rows = sqlx::query!(
+        "SELECT id, username, color, status, description FROM user"
+    )
+    .fetch_all(&mut *db)
+    .await?;
+
+    if rows.is_empty() {
+        return Err(Error::Sql);
+    } 
+
+    for user in rows {
+        html_to_return.push_str(
+            &format!(r#"
+<tr>
+    <td><input id="{0}" placeholder="{1}"></input></td>
+    <td><input id="{0}" placeholder="{2}"></input></td>
+    <td><input id="{0}" placeholder="password"></input></td>
+    <td><input id="{0}" placeholder="{3}"></input></td>
+    <td><input id="{0}" placeholder="{4}"></input></td>
+<tr>
+            "#,
+            user.id, user.username, user.color, user.status, user.description)
+        );
+    }
+
+    todo!()
 } 
 
 // this page isn't meant for websites to access.. auth.html will be replaced by logout.html if you
