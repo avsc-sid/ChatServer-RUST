@@ -124,9 +124,11 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
                 }
             };
 
+            let hashed_password = Sha512::digest(user.password.as_bytes()).to_vec();
+
             sqlx::query!(
                 "INSERT INTO user VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id, username, user.color, user.password, user.salt, UserStatus::Unauthorized as u8, user.description
+                id, username, user.color, hashed_password, user.salt, UserStatus::Unauthorized as u8, user.description
             )
             .execute(&mut *db)
             .await?;
@@ -233,8 +235,6 @@ pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, config: &Sta
                         Text(mut t) => match ChatRequests::from(t.remove(0)) {
                             ChatRequests::RelayedMessage => {
                                 if let Ok(mut m) = serde_json::from_str::<Message>(t.as_str()) {
-                                    // query here before broadcasting
-                                    // TODO: other user info as well
                                     let message_id = loop {
                                         let id = generate_id_with_range(min, max);
                                         let duplicates = sqlx::query!(

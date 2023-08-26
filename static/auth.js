@@ -91,9 +91,11 @@ function register() {
 	fetch("/auth", { method: "POST", body: `${Request.REGISTER}${JSON.stringify({
 		"username" : prefix.value, 
 		"password" : hashedPassword,
-		"color" : color.value,
+		"color" : Number('0x' + color.value.substring(1)),
 		"description" : `I'm ${realname.value}. ${description.value}`,
 		"salt" : salt
 	})}` });
-	document.write("<h1>If approved, you can login within 24 hours. Go <a href="/">home</a></h1>");
+	let elem = document.createElement("h1");
+	elem.innerHTML = "If approved, you can login within 24 hours. Go <a href=\"/\">home</a>";
+	document.body.appendChild(elem);
 } 

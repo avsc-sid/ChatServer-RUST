@@ -3,6 +3,7 @@
     --button: #494d64;
     --button-bg: #1f2131;
     --text-color: #cad3f5;
+    --time-color: #b8c0e0;
     --font: Verdana, sans-serif;
     --span-font: Consolas, monospace;
 }
@@ -26,6 +27,7 @@ body {
     width: 100%;
     list-style-type: none;
     vertical-align: bottom;
+    padding-left: 4px;
 }
 
 #messages li {
@@ -107,11 +109,19 @@ div>button {
 
 span {
     background-color: var(--button);
-    font-family: var(--span-font);
     border-radius: 5px;
     padding: 3px;
     font-size: 1rem;
-    filter: brightness(120%);
+}
+
+.author {
+    text-decoration: underline;
+    border-radius: 0px;
+    background-color: transparent;
+}
+
+.timestamp {
+    color: var(--time-color);
 }
 
 .space {

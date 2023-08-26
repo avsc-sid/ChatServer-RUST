@@ -49,7 +49,7 @@ function setupConnection() {
 				messageElement.id = message["id"];
 
 				// Date class interprets the timestamp as milliseconds
-				messageElement.innerHTML = `<span>${new Date(message["timestamp"] * 1000).toLocaleTimeString()}</span> <span style="color: ${toColor(message["authorColor"])}" data="${message["authorId"]}">${message["authorName"]}</span>: ${message["content"]}`;
+				messageElement.innerHTML = `<span class="timestamp">${new Date(message["timestamp"] * 1000).toLocaleTimeString()}</span> <span class="author" style="color: ${toColor(message["authorColor"])}" data="${message["authorId"]}">${message["authorName"]}</span>: ${message["content"]}`;
 
 				// append to messages
 				messages.appendChild(messageElement);
