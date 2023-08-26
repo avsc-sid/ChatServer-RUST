@@ -13,8 +13,8 @@ var passWrongTimes = 0;
 var bcrypt = dcodeIO.bcrypt;
 
 // this function logs you out
-function logout() {
-	fetch("/auth", { method: "POST", body: `${Request.LOGOUT}` });
+async function logout() {
+	await fetch("/auth", { method: "POST", body: `${Request.LOGOUT}` });
 	window.location.href = "/";
 } 
 
