@@ -121,3 +121,28 @@ macro_rules! db_exists {
         }
     };
 }
+
+// this macro simplifies the process of sending one page over another based on authorization
+// status.
+#[macro_export]
+macro_rules! authed_page_changer {
+    ($db:expr, $config:expr, $jar:expr, $authed_file:expr, $unauthed_file:expr) => {
+        {
+            // check if logged in
+            let token = $jar.get_private("token");
+
+            if token.is_none() {
+                return Ok(NamedFile::open(format!("{}/{}", $config.static_path, $unauthed_file)).await?);
+            }
+
+            let token = token.unwrap();
+            let token_value = token.value();
+
+            if db_exists!(token: token_value, $db) {
+                Ok(NamedFile::open(format!("{}/{}.html", $config.static_path, $authed_file)).await?)
+            } else {
+                Ok(NamedFile::open(format!("{}/{}.html", $config.static_path, $unauthed_file)).await?)
+            }
+        } 
+    };
+} 

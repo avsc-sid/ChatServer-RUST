@@ -265,21 +265,13 @@ pub async fn logout_page() -> JsonResult {
 // if logged in, return logout.html
 #[get("/auth.html")]
 pub async fn auth_page(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<NamedFile, Error> {
-    // check if logged in
-    let token = jar.get_private("token");
+    authed_page_changer!(db, config, jar, "auth", "logout")
+} 
 
-    if token.is_none() {
-        return Ok(NamedFile::open(format!("{}/auth.html", config.static_path)).await?);
-    }
-
-    let token = token.unwrap();
-    let token_value = token.value();
-
-    if db_exists!(token: token_value, db) {
-        Ok(NamedFile::open(format!("{}/logout.html", config.static_path)).await?)
-    } else {
-        Ok(NamedFile::open(format!("{}/auth.html", config.static_path)).await?)
-    }
+// same goes for register page
+#[get("/register.html")]
+pub async fn register_page(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<NamedFile, Error> {
+    authed_page_changer!(db, config, jar, "register", "logout")
 } 
 
 // only allow access to this page if logged in
