@@ -146,3 +146,51 @@ macro_rules! authed_page_changer {
         } 
     };
 } 
+
+
+// this macro checks if someone is admin
+#[macro_export]
+macro_rules! is_admin {
+   ($db:expr, $jar:expr) => {
+       {
+            // check if logged in
+            let token = $jar.get_private("token");
+
+            if !token.is_none() {
+
+                let token = token.unwrap();
+                let token_value = token.value();
+
+                // get the user id first
+                let user_info = sqlx::query!(
+                    "SELECT user_id FROM token WHERE token = ?;",
+                    token_value
+                )
+                .fetch_optional(&mut *$db)
+                .await;
+
+                if let Ok(Some(u)) = user_info {
+                    // are they admin
+                    let admin = sqlx::query!(
+                        "SELECT status FROM user WHERE id = ?;",
+                        u.user_id
+                    )
+                    .fetch_optional(&mut *$db)
+                    .await;
+
+                    if let Ok(Some(status)) = admin {
+                        // admin is any negative number
+                        status.status < 0
+                    } else {
+                        false
+                    } 
+                } else {
+                    false
+                } 
+            } else {
+                false
+            } 
+
+       } 
+   }
+}

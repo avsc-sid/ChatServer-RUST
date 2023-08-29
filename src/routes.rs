@@ -149,46 +149,35 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
 }
 
 
+// admin endpoint to modify user table
+#[post("/admin", data = "<data>")]
+pub async fn admin(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut data: String) -> JsonResult {
+    if !is_admin!(db, jar) && data.len() <= 1 {
+        return Err(Error::NotFound);
+    } 
+
+    let jsondata = data.remove(0);
+
+    match AdminRequests::from(jsondata) {
+        AdminRequests::Update => {
+            todo!()
+        },
+        AdminRequests::Create => {
+            todo!()
+        },
+        AdminRequests::Delete => {
+            todo!()
+        },
+        AdminRequests::None => Err(Error::NotFound)
+    } 
+} 
+
 // this page is dynamically generated HTML that serves as an admin console
 #[get("/admin.html")]
 pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result<Either<Redirect, RawHtml<String>>, Error> {
-    // check if logged in
-    let token = jar.get_private("token");
-
-    if token.is_none() {
-        return Ok(Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))));
-    }
-
-    let token = token.unwrap();
-    let token_value = token.value();
-
-    // get the user id first
-    let user_info = sqlx::query!(
-        "SELECT user_id FROM token WHERE token = ?;",
-        token_value 
-    )
-    .fetch_optional(&mut *db)
-    .await;
-
-    if let Ok(Some(u)) = user_info {
-        // now, are they an admin?
-        let admin = sqlx::query!(
-            "SELECT status FROM user WHERE id = ?;",
-            u.user_id
-        )
-        .fetch_optional(&mut *db)
-        .await;
-
-        // if they are not admin
-        if let Ok(Some(status)) = admin {
-            // admin is all negative integers
-            if status.status >= 0 {
-                return Err(Error::NotFound);
-            }
-        }
+    if !is_admin!(db, jar) {
+        return Err(Error::NotFound);
     } 
-    
-    /* now, lets start generating some html */
     
     // make the header before we insert columns using sql
     let mut html_to_return = String::from(r#"
@@ -200,7 +189,7 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result
     </head>
     <body>
         <p><b>Warning:</b>Passing incorrect values can corrupt the database.</p>
-        <table>
+        <table id="userTable">
             <tr>
                 <th>Delete?</th>
                 <th>Username</th>
@@ -222,13 +211,13 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result
         html_to_return.push_str(
             &format!(r#"
 <tr>
-    <td><button onclick="delete({0})">Delete</button></td>
-    <td><input id="{0}" placeholder="{1}"></input></td>
-    <td><input id="{0}" placeholder="{2}"></input></td>
-    <td><input id="{0}" placeholder="password"></input></td>
-    <td><input id="{0}" placeholder="{3}"></input></td>
-    <td><input id="{0}" placeholder="{4}" size="40"></input></td>
-<tr>
+    <td><button id="{0}" onclick="delete({0})">Delete</button></td>
+    <td><input placeholder="{1}"></input></td>
+    <td><input placeholder="{2}"></input></td>
+    <td><input placeholder="password"></input></td>
+    <td><input placeholder="{3}"></input></td>
+    <td><input placeholder="{4}" size="40"></input></td>
+</tr>
             "#,
             user.id, user.username, user.color, user.status, user.description)
         );
@@ -238,12 +227,12 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result
     html_to_return.push_str(r#"
 <tr>
     <td><button onclick="createuser()">Create</button></td>
-    <td><input id="new" placeholder="name"></input></td>
-    <td><input id="new" placeholder="color"></input></td>
-    <td><input id="new" placeholder="password"></input></td>
-    <td><input id="new" placeholder="status"></input></td>
-    <td><input id="new" placeholder="description" size="40"></input></td>
-<tr>
+    <td><input placeholder="name"></input></td>
+    <td><input placeholder="color"></input></td>
+    <td><input placeholder="password"></input></td>
+    <td><input placeholder="status"></input></td>
+    <td><input placeholder="description" size="40"></input></td>
+</tr>
 
 <button onclick="update()">Update</button>
 
