@@ -15,6 +15,7 @@ let messages = document.getElementById("messageContainer"); // selects where mes
 let messageInput = document.getElementById("message"); // selects message field so 'Enter' can be a keypress
 let send = document.getElementById("send"); // selects send button to emulate key press
 let reconnectButton = document.getElementById("reconnect"); // selects reconnect to enable disable button as needed
+let replyTo = null;
 
 setupConnection();
 
@@ -25,6 +26,13 @@ function toColor(num) {
         g = (num & 0xFF00) >>> 8,
         r = (num & 0xFF0000) >>> 16;
     return "rgb(" + [r, g, b].join(",") + ")";
+}
+
+function attemptReply(msgId, msgAuthor) {
+	replyTo = msgId;
+	messageInput.focus();
+	messageInput.select();
+	messageInput.placeholder = "Replying to " + msgAuthor;
 }
 
 function setupConnection() {
@@ -49,7 +57,7 @@ function setupConnection() {
 				messageElement.id = message["id"];
 
 				// Date class interprets the timestamp as milliseconds
-				messageElement.innerHTML = `<span class="timestamp">${new Date(message["timestamp"] * 1000).toLocaleTimeString()}</span> <span class="author" style="color: ${toColor(message["authorColor"])}" data="${message["authorId"]}">${message["authorName"]}</span>: ${message["content"]}`;
+				messageElement.innerHTML = `<button class="timestamp" onclick="attemptReply(${message["id"]}, '${message["authorName"]}')">${new Date(message["timestamp"] * 1000).toLocaleTimeString()}</button> <span class="author" style="color: ${toColor(message["authorColor"])}" data="${message["authorId"]}">${message["authorName"]}</span>: ${message["content"]}`;
 
 				// append to messages
 				messages.appendChild(messageElement);
@@ -72,9 +80,12 @@ function setupConnection() {
 send.addEventListener("click", () => {
 	if (messageInput.value != "") {
 		socket.send(Messages.RELAY_MESSAGE + JSON.stringify({
-			content: messageInput.value
+			content: messageInput.value,
+			repliedTo: replyTo
 		}));
 		messageInput.value = "";
+		messageInput.placeholder = "Enter a message";
+		replyTo = null;
 	} 
 });
 
