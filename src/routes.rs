@@ -1,4 +1,4 @@
-use rocket::{futures::StreamExt, http::{CookieJar, Cookie, SameSite}, fs::NamedFile, time::{OffsetDateTime, Duration}, response::{Redirect, content::RawHtml}, Either};
+use rocket::{futures::StreamExt, http::{CookieJar, Cookie, SameSite}, fs::NamedFile, time::{OffsetDateTime, Duration}, response::{Redirect, content::RawHtml}, Either, serde::json::Value};
 use rocket_db_pools::Connection;
 use ws::Message::*;
 use sha2::{Sha512, Digest};
@@ -151,30 +151,183 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
 
 // admin endpoint to modify user table
 #[post("/admin", data = "<data>")]
-pub async fn admin(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut data: String) -> JsonResult {
+pub async fn admin(mut db: Connection<Chat>, jar: &CookieJar<'_>, config: &State<Config>, mut data: String) -> JsonResult {
     if !is_admin!(db, jar) && data.len() <= 1 {
         return Err(Error::NotFound);
     } 
 
-    let jsondata = data.remove(0);
+    let request = data.remove(0);
+    let json_data: Value = serde_json::from_str(data.as_str())?;
 
-    match AdminRequests::from(jsondata) {
+    match AdminRequests::from(request) {
         AdminRequests::Update => {
-            todo!()
+            // we get with the id as the key and a json with the user inside
+            for (key, value) in json_data.as_object().unwrap() {
+                let id: u32 = key.parse().unwrap(); // user id 
+
+                let u = serde_json::from_str::<User>(value.to_string().as_str())?;
+                let hashed_pswd = Sha512::digest(u.password.as_bytes());
+                let hashed_pswd = format!("{:x}", hashed_pswd);
+
+                sqlx::query!("UPDATE user SET username = ?, color = ?, password = ?, 
+                    salt = ?, status = ?, description = ? WHERE id = ?",
+                    u.username, u.color, hashed_pswd, u.salt, u.status, u.description, id
+                )
+                .execute(&mut *db)
+                .await?;
+            } 
+            Ok(json!({
+                "status": 200
+            }))
         },
         AdminRequests::Create => {
-            todo!()
+            let user = serde_json::from_str::<User>(data.as_str())?;
+
+            if db_exists!(username: user.username, db) {
+                return Err(Error::UserCreation);
+            }
+        
+            // generate a unique ID
+            let id = loop {
+                let id = config.generate_id();
+        
+                if !db_exists!(id: id, db) {
+                    break id;
+                }
+            };
+
+            let hashed_password = Sha512::digest(user.password.as_bytes()).to_vec();
+
+            sqlx::query!(
+                "INSERT INTO user VALUES (?, ?, ?, ?, ?, ?, ?)",
+                id, user.username, user.color, hashed_password, user.salt, user.status, user.description
+            )
+            .execute(&mut *db)
+            .await?;
+            Ok(json!({
+                "status": 200
+            }))
         },
         AdminRequests::Delete => {
-            todo!()
+            let id: u32 = data.parse().unwrap(); // user id 
+            sqlx::query!("DELETE FROM user WHERE id = ?", id)
+            .execute(&mut *db)
+            .await?;
+
+            sqlx::query!("DELETE FROM token WHERE user_id = ?", id)
+            .execute(&mut *db)
+            .await?;
+            
+            Ok(json!({
+                "status": 200
+            }))
         },
         AdminRequests::None => Err(Error::NotFound)
     } 
 } 
 
-// this page is dynamically generated HTML that serves as an admin console
+// dynamically generated HTML to list and hyperlink all members
+#[get("/members.html")]
+pub async fn members_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> 
+        Result<Either<Redirect, RawHtml<String>>, Error> {
+    // first authorize
+    let token = jar.get_private("token");
+
+    if token.is_none() {
+        return Ok(
+            Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))
+        ));
+    }
+
+    let token = token.unwrap();
+    let token_value = token.value();
+
+    if !db_exists!(token: token_value, db) {
+        return Ok(
+            Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))
+        ));
+    } 
+
+    // start generating html
+    let mut html_to_return = r#"
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Members</title>
+    </head>
+    <body>
+        <h1>Members</h1>
+    "#.to_string();
+
+    let rows = sqlx::query!(
+        "SELECT username, color, status, id FROM user ORDER BY ABS(status) ASC"
+    )
+    .fetch_all(&mut *db)
+    .await?;
+
+
+    for user in rows {
+        html_to_return.push_str(&format!(r#"<a href="members/{}.html">{}</a> status: {}<br>"#, 
+                                        user.id, user.username, user.status));
+        // wher color? also neat listing thingy when
+        // do something special if unauthorized like a dropdown idk
+    } 
+    todo!()
+}
+
+// basically, render the description as HTML
+#[get("/members/<id>")]
+pub async fn each_members_page(mut db: Connection<Chat>, jar: &CookieJar<'_>, id: u32) -> 
+        Result<Either<Redirect, RawHtml<String>>, Error> {
+    // first authorize
+    let token = jar.get_private("token");
+
+    if token.is_none() {
+        return Ok(
+            Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))
+        ));
+    }
+
+    let token = token.unwrap();
+    let token_value = token.value();
+
+    if !db_exists!(token: token_value, db) {
+        return Ok(
+            Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))
+        ));
+    } 
+
+    // start rendering html
+    let user = sqlx::query!(
+        "SELECT username, description FROM user WHERE id = ?",
+        id
+    )
+    .fetch_one(&mut *db)
+    .await;
+
+    if let Ok(u) = user {
+        Ok(Either::Right(RawHtml(format!(r#"
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>{}</title>
+    </head>
+    <body>
+        {}
+    </body>
+</html>
+                                 "#, u.username, u.description))))
+    } else {
+        // unable to parse the user, so this situation is rare.
+        // further investigation would be required.
+        Err(Error::NotFound)
+    } 
+}
+
+// dynamically generated HTML that serves as an admin console
 #[get("/admin.html")]
-pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result<Either<Redirect, RawHtml<String>>, Error> {
+pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> 
+        Result<Either<Redirect, RawHtml<String>>, Error> {
     if !is_admin!(db, jar) {
         return Err(Error::NotFound);
     } 
@@ -185,6 +338,7 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result
 <html>
     <head>
         <title>Administrative Console</title>
+        <script src="bcrypt.min.js"></script>
         <script src="admin.js"></script>
     </head>
     <body>
@@ -211,7 +365,7 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result
         html_to_return.push_str(
             &format!(r#"
 <tr>
-    <td><button id="{0}" onclick="delete({0})">Delete</button></td>
+    <td><button id="{0}" onclick="deleteUser({0})">Delete</button></td>
     <td><input placeholder="{1}"></input></td>
     <td><input placeholder="{2}"></input></td>
     <td><input placeholder="password"></input></td>
@@ -226,12 +380,12 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> Result
     // add one extra row in case admin wants to make new user
     html_to_return.push_str(r#"
 <tr>
-    <td><button onclick="createuser()">Create</button></td>
-    <td><input placeholder="name"></input></td>
-    <td><input placeholder="color"></input></td>
-    <td><input placeholder="password"></input></td>
-    <td><input placeholder="status"></input></td>
-    <td><input placeholder="description" size="40"></input></td>
+    <td><button onclick="createUser()">Create</button></td>
+    <td><input placeholder="name" id="name"></input></td>
+    <td><input placeholder="color" id="color"></input></td>
+    <td><input placeholder="password" id="password" type="password"></input></td>
+    <td><input placeholder="status" id="status"></input></td>
+    <td><input placeholder="description" size="40" id="description"></input></td>
 </tr>
 
 <button onclick="update()">Update</button>
@@ -254,13 +408,13 @@ pub async fn logout_page() -> JsonResult {
 // if logged in, return logout.html
 #[get("/auth.html")]
 pub async fn auth_page(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<NamedFile, Error> {
-    authed_page_changer!(db, config, jar, "auth", "logout")
+    authed_page_changer!(db, config, jar, "logout", "auth")
 } 
 
 // same goes for register page
 #[get("/register.html")]
 pub async fn register_page(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<NamedFile, Error> {
-    authed_page_changer!(db, config, jar, "register", "logout")
+    authed_page_changer!(db, config, jar, "logout", "register")
 } 
 
 // only allow access to this page if logged in

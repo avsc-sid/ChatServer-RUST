@@ -27,7 +27,8 @@ async fn main() -> Result<(), RocketError> {
         .attach(Chat::init())
         .manage(Arc::new(broadcast::channel:: <Message>(config.chat_channel_capacity).0))
         .manage(config)
-        .mount("/", routes![admin, admin_page, auth, auth_page, logout_page, register_page, send_chat, websocket])
+        .mount("/", routes![admin, admin_page, auth, auth_page, each_members_page, logout_page, 
+               members_page, register_page, send_chat, websocket])
         .mount("/", FileServer::from(static_path))
         .ignite().await?
         .launch().await?;

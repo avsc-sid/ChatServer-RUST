@@ -132,7 +132,7 @@ macro_rules! authed_page_changer {
             let token = $jar.get_private("token");
 
             if token.is_none() {
-                return Ok(NamedFile::open(format!("{}/{}", $config.static_path, $unauthed_file)).await?);
+                return Ok(NamedFile::open(format!("{}/{}.html", $config.static_path, $unauthed_file)).await?);
             }
 
             let token = token.unwrap();
