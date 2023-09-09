@@ -157,28 +157,33 @@ pub async fn admin(mut db: Connection<Chat>, jar: &CookieJar<'_>, config: &State
     } 
 
     let request = data.remove(0);
-    let json_data: Value = serde_json::from_str(data.as_str())?;
 
     match AdminRequests::from(request) {
         AdminRequests::Update => {
+            let json_data: Value = serde_json::from_str(data.as_str())?;
+
             // we get with the id as the key and a json with the user inside
-            for (key, value) in json_data.as_object().unwrap() {
-                let id: u32 = key.parse().unwrap(); // user id 
+            if let Some(json) = json_data.as_object() {
+                for (key, value) in json {
+                    let user_id: u32 = key.parse()?;
+    
+                    let u = serde_json::from_str::<User>(value.to_string().as_str())?;
+                    let hashed_pswd = Sha512::digest(u.password.as_bytes());
+                    let hashed_pswd = format!("{:x}", hashed_pswd);
+    
+                    sqlx::query!("UPDATE user SET username = ?, color = ?, password = ?, 
+                        salt = ?, status = ?, description = ? WHERE id = ?",
+                        u.username, u.color, hashed_pswd, u.salt, u.status, u.description, user_id
+                    )
+                    .execute(&mut *db)
+                    .await?;
+                } 
+                return Ok(json!({
+                    "status": 200
+                }));
+            }
 
-                let u = serde_json::from_str::<User>(value.to_string().as_str())?;
-                let hashed_pswd = Sha512::digest(u.password.as_bytes());
-                let hashed_pswd = format!("{:x}", hashed_pswd);
-
-                sqlx::query!("UPDATE user SET username = ?, color = ?, password = ?, 
-                    salt = ?, status = ?, description = ? WHERE id = ?",
-                    u.username, u.color, hashed_pswd, u.salt, u.status, u.description, id
-                )
-                .execute(&mut *db)
-                .await?;
-            } 
-            Ok(json!({
-                "status": 200
-            }))
+            Err(Error::NotFound)
         },
         AdminRequests::Create => {
             let user = serde_json::from_str::<User>(data.as_str())?;

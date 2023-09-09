@@ -18,6 +18,9 @@ pub enum Error {
     NotFound,
 
     #[error("Internal server error")]
+    ParseInt(#[from] std::num::ParseIntError),
+
+    #[error("Internal server error")]
     Rocket(#[from] rocket::Error),
 
     #[error("Database error")]
@@ -46,6 +49,12 @@ impl<'r> Responder<'r, 'r> for Error {
                 "status": 400,
                 "error": "Bad Request",
                 "message": "Invalid JSON sent to server"
+            }),
+
+            Self::ParseInt(_) => json!({
+                "status": 500,
+                "error": "Internal Server Error",
+                "message": "Could not parse string as integer"
             }),
 
             Self::Rocket(_) => json!({
