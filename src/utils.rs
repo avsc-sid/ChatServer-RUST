@@ -131,18 +131,17 @@ macro_rules! authed_page_changer {
             // check if logged in
             let token = $jar.get_private("token");
 
-            if token.is_none() {
-                return Ok(NamedFile::open(format!("{}/{}.html", $config.static_path, $unauthed_file)).await?);
+            if let Some(token) = token {
+                let token_value = token.value();
+
+                if db_exists!(token: token_value, $db) {
+                    return Ok(NamedFile::open(format!("{}/{}.html", $config.static_path, $authed_file)).await?);
+                } else {
+                    return Ok(NamedFile::open(format!("{}/{}.html", $config.static_path, $unauthed_file)).await?);
+                }    
             }
 
-            let token = token.unwrap();
-            let token_value = token.value();
-
-            if db_exists!(token: token_value, $db) {
-                Ok(NamedFile::open(format!("{}/{}.html", $config.static_path, $authed_file)).await?)
-            } else {
-                Ok(NamedFile::open(format!("{}/{}.html", $config.static_path, $unauthed_file)).await?)
-            }
+            Ok(NamedFile::open(format!("{}/{}.html", $config.static_path, $unauthed_file)).await?)
         } 
     };
 } 
@@ -156,9 +155,7 @@ macro_rules! is_admin {
             // check if logged in
             let token = $jar.get_private("token");
 
-            if !token.is_none() {
-
-                let token = token.unwrap();
+            if let Some(token) = token {
                 let token_value = token.value();
 
                 // get the user id first
