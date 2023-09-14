@@ -240,7 +240,7 @@ pub async fn members_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) ->
 
     if token.is_none() {
         return Ok(
-            Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))
+            Either::Left(Redirect::to(uri!("/auth.html?redirectTo=members.html"))
         ));
     }
 
@@ -265,19 +265,22 @@ pub async fn members_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) ->
     "#.to_string();
 
     let rows = sqlx::query!(
-        "SELECT username, color, status, id FROM user ORDER BY ABS(status) ASC"
+        "SELECT username, color, status, id FROM user ORDER BY CASE WHEN status == 0 THEN 255 ELSE ABS(status) END"
     )
     .fetch_all(&mut *db)
     .await?;
 
 
     for user in rows {
-        html_to_return.push_str(&format!(r#"<a href="members/{}.html">{}</a> status: {}<br>"#, 
-                                        user.id, user.username, user.status));
+        html_to_return.push_str(&format!(r#"<a href="members/{}">{}</a> status: {}<br>"#, 
+                                        user.id, user.username, user.status.to_string()));
         // wher color? also neat listing thingy when
         // do something special if unauthorized like a dropdown idk
     } 
-    todo!()
+
+    html_to_return.push_str("</body></html>");
+
+    Ok(Either::Right(RawHtml(html_to_return)))
 }
 
 // basically, render the description as HTML
@@ -289,8 +292,8 @@ pub async fn each_members_page(mut db: Connection<Chat>, jar: &CookieJar<'_>, id
 
     if token.is_none() {
         return Ok(
-            Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))
-        ));
+            Either::Left(Redirect::to(format!("/auth.html?redirectTo=members/{}", id)))
+        );
     }
 
     let token = token.unwrap();
@@ -298,8 +301,8 @@ pub async fn each_members_page(mut db: Connection<Chat>, jar: &CookieJar<'_>, id
 
     if !db_exists!(token: token_value, db) {
         return Ok(
-            Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))
-        ));
+            Either::Left(Redirect::to(format!("/auth.html?redirectTo=members/{}", id)))
+        );
     } 
 
     // start rendering html
