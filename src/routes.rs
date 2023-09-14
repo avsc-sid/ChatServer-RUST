@@ -386,12 +386,13 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) ->
     }
 
     // add one extra row in case admin wants to make new user
+    // browser thinks color and password is for logging in, so turn autocomplete off there
     html_to_return.push_str(r#"
 <tr>
     <td><button onclick="createUser()">Create</button></td>
     <td><input placeholder="name" id="name"></input></td>
-    <td><input placeholder="color" id="color"></input></td>
-    <td><input placeholder="password" id="password" type="password"></input></td>
+    <td><input placeholder="color" id="color" autocomplete="off"></input></td>
+    <td><input placeholder="password" id="password" type="password" autocomplete="off"></input></td>
     <td><input placeholder="status" id="status"></input></td>
     <td><input placeholder="description" size="40" id="description"></input></td>
 </tr>
