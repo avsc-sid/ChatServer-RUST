@@ -274,7 +274,7 @@ pub async fn members_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) ->
     for user in rows {
         html_to_return.push_str(&format!(r#"<a href="members/{}">{}</a> status: {}<br>"#, 
                                         user.id, user.username, user.status.to_string()));
-        // wher color? also neat listing thingy when
+        //if (red*0.299 + green*0.587 + blue*0.114) > 186 use #000000 else use #ffffff
         // do something special if unauthorized like a dropdown idk
     } 
 
