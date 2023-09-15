@@ -1,5 +1,5 @@
 # SkyChat backend
-this is the backend for skychat, codename `collo`
+this is the full stack code for skychat, codename `collo`
 [view here](https://skyclan.us.to)
 
 ## Features 
