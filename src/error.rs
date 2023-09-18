@@ -32,6 +32,7 @@ pub enum Error {
 
 impl<'r> Responder<'r, 'r> for Error {
     fn respond_to(self, _request: &'r Request<'_>) -> Result<'r> {
+        println!("Error: {:?}", self);
         let json: Value = match self {
             Self::Auth => json!({
                 "status": 403,

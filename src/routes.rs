@@ -1,12 +1,25 @@
-use rocket::{futures::StreamExt, http::{CookieJar, Cookie, SameSite}, fs::NamedFile, time::{OffsetDateTime, Duration}, response::{Redirect, content::RawHtml}, Either, serde::json::Value};
+use rocket::{
+    fs::NamedFile,
+    futures::StreamExt,
+    http::{Cookie, CookieJar, SameSite},
+    response::{content::RawHtml, Redirect},
+    serde::json::Value,
+    time::{Duration, OffsetDateTime},
+    Either,
+};
 use rocket_db_pools::Connection;
+use sha2::{Digest, Sha512};
 use ws::Message::*;
-use sha2::{Sha512, Digest};
 
-use crate::{*, structs::*, error::Error, utils::*};
+use crate::{error::Error, structs::*, utils::*, *};
 
 #[post("/auth", data = "<auth>")]
-pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>, mut auth: String) -> JsonResult {
+pub async fn auth(
+    mut db: Connection<Chat>,
+    config: &State<Config>,
+    jar: &CookieJar<'_>,
+    mut auth: String,
+) -> JsonResult {
     if auth.len() <= 1 && auth != (AuthRequests::Logout as u8).to_string() {
         return Err(Error::NotFound);
     }
@@ -15,36 +28,36 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
 
     match AuthRequests::from(data) {
         AuthRequests::RequestSalt => {
-            let values = sqlx::query!(
-                "SELECT salt FROM user WHERE username = ?;",
-                auth) // first char has already been removed, all chars afterwards will be the username
+            let values = sqlx::query!("SELECT salt FROM user WHERE username = ?;", auth) // first char has already been removed, all chars afterwards will be the username
                 .fetch_optional(&mut *db)
                 .await?;
-                
+
             if let Some(record) = values {
                 let salt = record.salt;
-    
+
                 Ok(json!({
                     "status": 200,
-                    "salt": salt 
+                    "salt": salt
                 }))
             } else {
                 Err(Error::NotFound)
             }
-        },
+        }
         AuthRequests::GenerateToken => {
             let json_data = serde_json::from_str::<Auth>(auth.as_str())?;
 
             // will compare received details with details stored in database
             let values = sqlx::query!(
                 "SELECT password, id, status FROM user WHERE username = ?;",
-                json_data.username)
-                .fetch_optional(&mut *db)
-                .await?;
+                json_data.username
+            )
+            .fetch_optional(&mut *db)
+            .await?;
 
             if let Some(record) = values {
-                let (pswd, id, status): (Vec<u8>, _, _) = (record.password, record.id, record.status);
-                
+                let (pswd, id, status): (Vec<u8>, _, _) =
+                    (record.password, record.id, record.status);
+
                 if status == 0 {
                     return Err(Error::Auth);
                 }
@@ -62,7 +75,7 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
 
                 let hashed_sent_pswd = Sha512::digest(json_data.password.as_bytes());
                 let hashed_sent_pswd = format!("{:x}", hashed_sent_pswd);
-                
+
                 if hashed_sent_pswd != pswd {
                     return Err(Error::Auth);
                 }
@@ -75,13 +88,15 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
                     }
                 };
 
-                sqlx::query!("INSERT INTO token
+                sqlx::query!(
+                    "INSERT INTO token
                 VALUES (?, ?, unixepoch())",
-                    token, id
+                    token,
+                    id
                 )
                 .execute(&mut *db)
                 .await?;
-                
+
                 jar.add_private(
                     Cookie::build("token", token.clone())
                         //.domain("skyclan.us.to")
@@ -90,7 +105,7 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
                         .http_only(true)
                         .expires(OffsetDateTime::now_utc() + Duration::days(30))
                         .same_site(SameSite::Strict)
-                        .finish()
+                        .finish(),
                 );
 
                 Ok(json!({
@@ -100,7 +115,7 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
             } else {
                 Err(Error::NotFound)
             }
-        },
+        }
         AuthRequests::Register => {
             if !config.allow_user_creation {
                 return Err(Error::UserCreation);
@@ -111,11 +126,11 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
             if db_exists!(username: username, db) {
                 return Err(Error::UserCreation);
             }
-        
+
             // generate a unique ID
             let id = loop {
                 let id = config.generate_id();
-        
+
                 if !db_exists!(id: id, db) {
                     break id;
                 }
@@ -125,17 +140,23 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
 
             sqlx::query!(
                 "INSERT INTO user VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id, username, user.color, hashed_password, user.salt, UserStatus::Unauthorized as u8, user.description
+                id,
+                username,
+                user.color,
+                hashed_password,
+                user.salt,
+                UserStatus::Unauthorized as u8,
+                user.description
             )
             .execute(&mut *db)
             .await?;
-        
+
             Ok(json!({
                 "status": 200,
                 "message": "Created user successfully",
                 "id": id
             }))
-        },
+        }
         AuthRequests::Logout => {
             jar.remove_private(Cookie::named("token"));
 
@@ -143,18 +164,22 @@ pub async fn auth(mut db: Connection<Chat>, config: &State<Config>, jar: &Cookie
                 "status": 200,
                 "message": "Logged out of user successfully",
             }))
-        },
-        AuthRequests::None => Err(Error::NotFound)
+        }
+        AuthRequests::None => Err(Error::NotFound),
     }
 }
 
-
 // admin endpoint to modify user table
 #[post("/admin", data = "<data>")]
-pub async fn admin(mut db: Connection<Chat>, jar: &CookieJar<'_>, config: &State<Config>, mut data: String) -> JsonResult {
+pub async fn admin(
+    mut db: Connection<Chat>,
+    jar: &CookieJar<'_>,
+    config: &State<Config>,
+    mut data: String,
+) -> JsonResult {
     if !is_admin!(db, jar) && data.len() <= 1 {
         return Err(Error::NotFound);
-    } 
+    }
 
     let request = data.remove(0);
 
@@ -166,36 +191,44 @@ pub async fn admin(mut db: Connection<Chat>, jar: &CookieJar<'_>, config: &State
             if let Some(json) = json_data.as_object() {
                 for (key, value) in json {
                     let user_id: u32 = key.parse()?;
-    
+
                     let u = serde_json::from_str::<User>(value.to_string().as_str())?;
                     let hashed_pswd = Sha512::digest(u.password.as_bytes());
                     let hashed_pswd = format!("{:x}", hashed_pswd);
-    
-                    sqlx::query!("UPDATE user SET username = ?, color = ?, password = ?, 
+
+                    sqlx::query!(
+                        "UPDATE user SET username = ?, color = ?, password = ?, 
                         salt = ?, status = ?, description = ? WHERE id = ?",
-                        u.username, u.color, hashed_pswd, u.salt, u.status, u.description, user_id
+                        u.username,
+                        u.color,
+                        hashed_pswd,
+                        u.salt,
+                        u.status,
+                        u.description,
+                        user_id
                     )
                     .execute(&mut *db)
                     .await?;
-                } 
+                }
                 return Ok(json!({
                     "status": 200
                 }));
             }
 
             Err(Error::NotFound)
-        },
+        }
         AdminRequests::Create => {
+            println!("{}", data);
             let user = serde_json::from_str::<User>(data.as_str())?;
 
             if db_exists!(username: user.username, db) {
                 return Err(Error::UserCreation);
             }
-        
+
             // generate a unique ID
             let id = loop {
                 let id = config.generate_id();
-        
+
                 if !db_exists!(id: id, db) {
                     break id;
                 }
@@ -205,53 +238,61 @@ pub async fn admin(mut db: Connection<Chat>, jar: &CookieJar<'_>, config: &State
 
             sqlx::query!(
                 "INSERT INTO user VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id, user.username, user.color, hashed_password, user.salt, user.status, user.description
+                id,
+                user.username,
+                user.color,
+                hashed_password,
+                user.salt,
+                user.status,
+                user.description
             )
             .execute(&mut *db)
             .await?;
             Ok(json!({
                 "status": 200
             }))
-        },
+        }
         AdminRequests::Delete => {
-            let id: u32 = data.parse().unwrap(); // user id 
+            let id: u32 = data.parse().unwrap(); // user id
             sqlx::query!("DELETE FROM user WHERE id = ?", id)
-            .execute(&mut *db)
-            .await?;
+                .execute(&mut *db)
+                .await?;
 
             sqlx::query!("DELETE FROM token WHERE user_id = ?", id)
-            .execute(&mut *db)
-            .await?;
-            
+                .execute(&mut *db)
+                .await?;
+
             Ok(json!({
                 "status": 200
             }))
-        },
-        AdminRequests::None => Err(Error::NotFound)
-    } 
-} 
+        }
+        AdminRequests::None => Err(Error::NotFound),
+    }
+}
 
 // dynamically generated HTML to list and hyperlink all members
 #[get("/members.html")]
-pub async fn members_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> 
-        Result<Either<Redirect, RawHtml<String>>, Error> {
+pub async fn members_page(
+    mut db: Connection<Chat>,
+    jar: &CookieJar<'_>,
+) -> Result<Either<Redirect, RawHtml<String>>, Error> {
     // first authorize
     let token = jar.get_private("token");
 
     if token.is_none() {
-        return Ok(
-            Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))
-        ));
+        return Ok(Either::Left(Redirect::to(uri!(
+            "/auth.html?redirectTo=admin.html"
+        ))));
     }
 
     let token = token.unwrap();
     let token_value = token.value();
 
     if !db_exists!(token: token_value, db) {
-        return Ok(
-            Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))
-        ));
-    } 
+        return Ok(Either::Left(Redirect::to(uri!(
+            "/auth.html?redirectTo=admin.html"
+        ))));
+    }
 
     // start generating html
     let mut html_to_return = r#"
@@ -262,56 +303,58 @@ pub async fn members_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) ->
     </head>
     <body>
         <h1>Members</h1>
-    "#.to_string();
+    "#
+    .to_string();
 
-    let rows = sqlx::query!(
-        "SELECT username, color, status, id FROM user ORDER BY ABS(status) ASC"
-    )
-    .fetch_all(&mut *db)
-    .await?;
-
+    let rows =
+        sqlx::query!("SELECT username, color, status, id FROM user ORDER BY ABS(status) ASC")
+            .fetch_all(&mut *db)
+            .await?;
 
     for user in rows {
-        html_to_return.push_str(&format!(r#"<a href="members/{}.html">{}</a> status: {}<br>"#, 
-                                        user.id, user.username, user.status));
+        html_to_return.push_str(&format!(
+            r#"<a href="members/{}.html">{}</a> status: {:?}<br>"#,
+            user.id, user.username, UserStatus::from_int_unchecked(user.status.unsigned_abs() as u8)
+        ));
         // wher color? also neat listing thingy when
         // do something special if unauthorized like a dropdown idk
-    } 
+    }
     todo!()
 }
 
 // basically, render the description as HTML
 #[get("/members/<id>")]
-pub async fn each_members_page(mut db: Connection<Chat>, jar: &CookieJar<'_>, id: u32) -> 
-        Result<Either<Redirect, RawHtml<String>>, Error> {
+pub async fn each_members_page(
+    mut db: Connection<Chat>,
+    jar: &CookieJar<'_>,
+    id: u32,
+) -> Result<Either<Redirect, RawHtml<String>>, Error> {
     // first authorize
     let token = jar.get_private("token");
 
     if token.is_none() {
-        return Ok(
-            Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))
-        ));
+        return Ok(Either::Left(Redirect::to(uri!(
+            "/auth.html?redirectTo=admin.html"
+        ))));
     }
 
     let token = token.unwrap();
     let token_value = token.value();
 
     if !db_exists!(token: token_value, db) {
-        return Ok(
-            Either::Left(Redirect::to(uri!("/auth.html?redirectTo=admin.html"))
-        ));
-    } 
+        return Ok(Either::Left(Redirect::to(uri!(
+            "/auth.html?redirectTo=admin.html"
+        ))));
+    }
 
     // start rendering html
-    let user = sqlx::query!(
-        "SELECT username, description FROM user WHERE id = ?",
-        id
-    )
-    .fetch_one(&mut *db)
-    .await;
+    let user = sqlx::query!("SELECT username, description FROM user WHERE id = ?", id)
+        .fetch_one(&mut *db)
+        .await;
 
     if let Ok(u) = user {
-        Ok(Either::Right(RawHtml(format!(r#"
+        Ok(Either::Right(RawHtml(format!(
+            r#"
 <!DOCTYPE html>
 <html>
     <head>
@@ -321,24 +364,29 @@ pub async fn each_members_page(mut db: Connection<Chat>, jar: &CookieJar<'_>, id
         {}
     </body>
 </html>
-                                 "#, u.username, u.description))))
+                                 "#,
+            u.username, u.description
+        ))))
     } else {
         // unable to parse the user, so this situation is rare.
         // further investigation would be required.
         Err(Error::NotFound)
-    } 
+    }
 }
 
 // dynamically generated HTML that serves as an admin console
 #[get("/admin.html")]
-pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) -> 
-        Result<Either<Redirect, RawHtml<String>>, Error> {
+pub async fn admin_page(
+    mut db: Connection<Chat>,
+    jar: &CookieJar<'_>,
+) -> Result<Either<Redirect, RawHtml<String>>, Error> {
     if !is_admin!(db, jar) {
         return Err(Error::NotFound);
-    } 
-    
+    }
+
     // make the header before we insert columns using sql
-    let mut html_to_return = String::from(r#"
+    let mut html_to_return = String::from(
+        r#"
 <!DOCTYPE html>
 <html>
     <head>
@@ -357,18 +405,17 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) ->
                 <th>Status</th>
                 <th>Description</th>
             </tr>
-                                          "#);
+                                          "#,
+    );
 
     // now lets add the actual rows
-    let rows = sqlx::query!(
-        "SELECT id, username, color, status, description FROM user"
-    )
-    .fetch_all(&mut *db)
-    .await?;
+    let rows = sqlx::query!("SELECT id, username, color, status, description FROM user")
+        .fetch_all(&mut *db)
+        .await?;
 
     for user in rows {
-        html_to_return.push_str(
-            &format!(r#"
+        html_to_return.push_str(&format!(
+            r#"
 <tr>
     <td><button id="{0}" onclick="deleteUser({0})">Delete</button></td>
     <td><input placeholder="{1}"></input></td>
@@ -378,12 +425,13 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) ->
     <td><input placeholder="{4}" size="40"></input></td>
 </tr>
             "#,
-            user.id, user.username, user.color, user.status, user.description)
-        );
+            user.id, user.username, user.color, user.status, user.description
+        ));
     }
 
     // add one extra row in case admin wants to make new user
-    html_to_return.push_str(r#"
+    html_to_return.push_str(
+        r#"
 <tr>
     <td><button onclick="createUser()">Create</button></td>
     <td><input placeholder="name" id="name"></input></td>
@@ -398,10 +446,11 @@ pub async fn admin_page(mut db: Connection<Chat>, jar: &CookieJar<'_>) ->
 </table>
 </body>
 </html>
-    "#);
+    "#,
+    );
 
     Ok(Either::Right(RawHtml(html_to_return)))
-} 
+}
 
 // this page isn't meant for websites to access.. auth.html will be replaced by logout.html if you
 // are logged in.
@@ -412,43 +461,62 @@ pub async fn logout_page() -> JsonResult {
 
 // if logged in, return logout.html
 #[get("/auth.html")]
-pub async fn auth_page(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<NamedFile, Error> {
+pub async fn auth_page(
+    mut db: Connection<Chat>,
+    config: &State<Config>,
+    jar: &CookieJar<'_>,
+) -> Result<NamedFile, Error> {
     authed_page_changer!(db, config, jar, "logout", "auth")
-} 
+}
 
 // same goes for register page
 #[get("/register.html")]
-pub async fn register_page(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<NamedFile, Error> {
+pub async fn register_page(
+    mut db: Connection<Chat>,
+    config: &State<Config>,
+    jar: &CookieJar<'_>,
+) -> Result<NamedFile, Error> {
     authed_page_changer!(db, config, jar, "logout", "register")
-} 
+}
 
 // only allow access to this page if logged in
 #[get("/chat.html")]
-pub async fn send_chat(mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>) -> Result<Either<NamedFile, Redirect>, Error> {
+pub async fn send_chat(
+    mut db: Connection<Chat>,
+    config: &State<Config>,
+    jar: &CookieJar<'_>,
+) -> Result<Either<NamedFile, Redirect>, Error> {
     let token = jar.get_private("token");
 
     if token.is_none() {
-        return Ok(
-            Either::Right(Redirect::to(uri!("/auth.html?redirectTo=chat.html"))
-        ));
+        return Ok(Either::Right(Redirect::to(uri!(
+            "/auth.html?redirectTo=chat.html"
+        ))));
     }
 
     let token = token.unwrap();
     let token_value = token.value();
 
     if db_exists!(token: token_value, db) {
-        Ok(
-            Either::Left(NamedFile::open(format!("{}/chat.html", config.static_path)).await?
+        Ok(Either::Left(
+            NamedFile::open(format!("{}/chat.html", config.static_path)).await?,
         ))
     } else {
-        Ok(
-            Either::Right(Redirect::to(uri!("/auth.html?redirectTo=chat.html"))
-        ))
+        Ok(Either::Right(Redirect::to(uri!(
+            "/auth.html?redirectTo=chat.html"
+        ))))
     }
-} 
+}
 
 #[get("/chat/ws")]
-pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, config: &State<Config>, jar: &CookieJar<'_>, queue: &State<Arc<Sender<Message>>>, mut end: Shutdown) -> Result<ws::Stream!['static], Error> {
+pub async fn websocket(
+    ws: ws::WebSocket,
+    mut db: Connection<Chat>,
+    config: &State<Config>,
+    jar: &CookieJar<'_>,
+    queue: &State<Arc<Sender<Message>>>,
+    mut end: Shutdown,
+) -> Result<ws::Stream!['static], Error> {
     // checking if user is authenticated
     let token = jar.get_private("token");
     let token_value;
@@ -461,7 +529,7 @@ pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, config: &Sta
     } else {
         return Err(Error::NotFound);
     }
-    
+
     // transmission and receiving messages
     let mut rx = queue.subscribe();
     let tx = Arc::clone(queue);
@@ -469,90 +537,90 @@ pub async fn websocket(ws: ws::WebSocket, mut db: Connection<Chat>, config: &Sta
     let (min, max) = (config.id_min_value, config.id_max_value);
 
     Ok({
-    ws::Stream! { ws =>
-        let mut ws = ws;
+        ws::Stream! { ws =>
+            let mut ws = ws;
 
-        loop {
-            select! {
-                // reading client's message
-                msg = ws.next() => match msg {
-                    Some(Ok(message)) => match message {
-                        // removed first char from t, will be able to deserialize json later
-                        Text(mut t) => match ChatRequests::from(t.remove(0)) {
-                            ChatRequests::RelayedMessage => {
-                                if let Ok(mut m) = serde_json::from_str::<Message>(t.as_str()) {
-                                    // query here before broadcasting
-                                    let message_id = loop {
-                                        let id = generate_id_with_range(min, max);
-                                        let duplicates = sqlx::query!(
-                                            "SELECT id FROM message WHERE id = ?",
-                                            id
-                                        )
-                                        .fetch_all(&mut *db)
-                                        .await;
+            loop {
+                select! {
+                    // reading client's message
+                    msg = ws.next() => match msg {
+                        Some(Ok(message)) => match message {
+                            // removed first char from t, will be able to deserialize json later
+                            Text(mut t) => match ChatRequests::from(t.remove(0)) {
+                                ChatRequests::RelayedMessage => {
+                                    if let Ok(mut m) = serde_json::from_str::<Message>(t.as_str()) {
+                                        // query here before broadcasting
+                                        let message_id = loop {
+                                            let id = generate_id_with_range(min, max);
+                                            let duplicates = sqlx::query!(
+                                                "SELECT id FROM message WHERE id = ?",
+                                                id
+                                            )
+                                            .fetch_all(&mut *db)
+                                            .await;
 
-                                        if let Ok(d) = duplicates {
-                                            if d.is_empty() {
-                                                break id;
+                                            if let Ok(d) = duplicates {
+                                                if d.is_empty() {
+                                                    break id;
+                                                }
                                             }
-                                        }
-                                    };
-                                    m.id = message_id;
+                                        };
+                                        m.id = message_id;
 
-                                    let user_id = sqlx::query!(
-                                        "SELECT user_id FROM token WHERE token = ?;",
-                                        token_value, 
-                                    )
-                                    .fetch_optional(&mut *db)
-                                    .await;
-                                    
-
-                                    if let Ok(Some(u)) = user_id {
-                                        let user_info = sqlx::query!(
-                                            "SELECT username, color FROM user WHERE id = ?;",
-                                            u.user_id
+                                        let user_id = sqlx::query!(
+                                            "SELECT user_id FROM token WHERE token = ?;",
+                                            token_value,
                                         )
-                                        .fetch_one(&mut *db)
+                                        .fetch_optional(&mut *db)
                                         .await;
 
-                                        if let Ok(u) = user_info {
-                                            m.author_name = u.username;
-                                            m.author_color = u.color as u32;
+
+                                        if let Ok(Some(u)) = user_id {
+                                            let user_info = sqlx::query!(
+                                                "SELECT username, color FROM user WHERE id = ?;",
+                                                u.user_id
+                                            )
+                                            .fetch_one(&mut *db)
+                                            .await;
+
+                                            if let Ok(u) = user_info {
+                                                m.author_name = u.username;
+                                                m.author_color = u.color as u32;
+                                            }
+
+                                            m.author_id = u.user_id as u32;
+                                            m.timestamp = OffsetDateTime::now_utc().unix_timestamp();
+                                            let _ = tx.send(m);
                                         }
-
-                                        m.author_id = u.user_id as u32;
-                                        m.timestamp = OffsetDateTime::now_utc().unix_timestamp();
-                                        let _ = tx.send(m);
                                     }
-                                }
-                            },
-                            ChatRequests::LoadMoreMessages => {
-                                todo!()
-                            },
-                            _ => continue
-                        }
-                        Close(_) => break,
-                        _ => continue,
+                                },
+                                ChatRequests::LoadMoreMessages => {
+                                    todo!()
+                                },
+                                _ => continue
+                            }
+                            Close(_) => break,
+                            _ => continue,
 
+                        },
+                        _ => continue
                     },
-                    _ => continue
-                },
 
-                // sending messages to each receiver (client)
-                msg = rx.recv() => match msg {
-                    Ok(msg) => {
-                        // convert the json to string and send & handle errors
-                        yield match serde_json::to_string(&msg) {
-                            Ok(s) => format!("{}{}", ChatRequests::RelayedMessage as u8, s).into(),
-                            Err(_) => break,
-                        };        
+                    // sending messages to each receiver (client)
+                    msg = rx.recv() => match msg {
+                        Ok(msg) => {
+                            // convert the json to string and send & handle errors
+                            yield match serde_json::to_string(&msg) {
+                                Ok(s) => format!("{}{}", ChatRequests::RelayedMessage as u8, s).into(),
+                                Err(_) => break,
+                            };
+                        },
+                        Err(RecvError::Closed) => break,
+                        Err(RecvError::Lagged(_)) => continue,
                     },
-                    Err(RecvError::Closed) => break,
-                    Err(RecvError::Lagged(_)) => continue,
-                },
-                _ = &mut end => break,
-            };
+                    _ = &mut end => break,
+                };
+            }
         }
-    }
     })
 }

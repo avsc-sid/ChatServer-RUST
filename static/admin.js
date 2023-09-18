@@ -92,9 +92,9 @@ async function createUser() {
 	await fetch("/admin", { method: "POST", body: `${Request.CREATE}${JSON.stringify({
 		"username" : name.value, 
 		"password" : hashedPassword,
-		"color" : color.value,
+		"color" : parseInt(color.value),
 		"description" : description.value,
-		"status" : userStatus.value,
+		"status" : parseInt(userStatus.value),
 		"salt" : salt
 	})}` });
 	//location.reload();

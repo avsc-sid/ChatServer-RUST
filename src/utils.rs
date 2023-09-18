@@ -67,7 +67,12 @@ macro_rules! create_enums {
                 }
             }
             
-
+            impl $name {
+                #[allow(dead_code)]
+                pub fn from_int_unchecked(num: u8) -> Self {
+                    unsafe { std::mem::transmute(num) }
+                }
+            }
         )+
     }
 }
