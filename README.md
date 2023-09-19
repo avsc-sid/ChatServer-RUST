@@ -10,6 +10,8 @@ these are all todo, but:
 4. each member has a homepage: so each member can introduce themselves
 5. projects: stuff made for skyclan
 
+Invite only on purpose.
+
 In addition, we want to include better legacy support and noscript support. This will be completed after the features above are in a reasonably stable state.
 
 ## Install
