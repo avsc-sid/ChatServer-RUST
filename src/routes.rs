@@ -306,20 +306,26 @@ pub async fn members_page(
     "#
     .to_string();
 
-    let rows =
-        sqlx::query!("SELECT username, color, status, id FROM user ORDER BY ABS(status) ASC")
-            .fetch_all(&mut *db)
-            .await?;
+    let rows = sqlx::query!(
+        "SELECT username, color, status, id FROM user ORDER BY CASE WHEN status == 0 THEN 255 ELSE ABS(status) END"
+    )
+    .fetch_all(&mut *db)
+    .await?;
 
     for user in rows {
         html_to_return.push_str(&format!(
-            r#"<a href="members/{}.html">{}</a> status: {:?}<br>"#,
-            user.id, user.username, UserStatus::from_int_unchecked(user.status.unsigned_abs() as u8)
+            r#"<a href="members/{}">{}</a> status: {}<br>"#,
+            user.id,
+            user.username,
+            user.status.to_string()
         ));
-        // wher color? also neat listing thingy when
+        //if (red*0.299 + green*0.587 + blue*0.114) > 186 use #000000 else use #ffffff
         // do something special if unauthorized like a dropdown idk
     }
-    todo!()
+
+    html_to_return.push_str("</body></html>");
+
+    Ok(Either::Right(RawHtml(html_to_return)))
 }
 
 // basically, render the description as HTML
@@ -333,8 +339,9 @@ pub async fn each_members_page(
     let token = jar.get_private("token");
 
     if token.is_none() {
-        return Ok(Either::Left(Redirect::to(uri!(
-            "/auth.html?redirectTo=admin.html"
+        return Ok(Either::Left(Redirect::to(format!(
+            "/auth.html?redirectTo=members/{}",
+            id
         ))));
     }
 
@@ -342,8 +349,9 @@ pub async fn each_members_page(
     let token_value = token.value();
 
     if !db_exists!(token: token_value, db) {
-        return Ok(Either::Left(Redirect::to(uri!(
-            "/auth.html?redirectTo=admin.html"
+        return Ok(Either::Left(Redirect::to(format!(
+            "/auth.html?redirectTo=members/{}",
+            id
         ))));
     }
 
@@ -430,13 +438,14 @@ pub async fn admin_page(
     }
 
     // add one extra row in case admin wants to make new user
+    // browser thinks color and password is for logging in, so turn autocomplete off there
     html_to_return.push_str(
         r#"
 <tr>
     <td><button onclick="createUser()">Create</button></td>
     <td><input placeholder="name" id="name"></input></td>
-    <td><input placeholder="color" id="color"></input></td>
-    <td><input placeholder="password" id="password" type="password"></input></td>
+    <td><input placeholder="color" id="color" autocomplete="off"></input></td>
+    <td><input placeholder="password" id="password" type="password" autocomplete="off"></input></td>
     <td><input placeholder="status" id="status"></input></td>
     <td><input placeholder="description" size="40" id="description"></input></td>
 </tr>

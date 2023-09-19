@@ -1,5 +1,5 @@
 # SkyChat backend
-this is the backend for skychat, codename `collo`
+this is the full stack code for skychat, codename `collo`
 [view here](https://skyclan.us.to)
 
 ## Features 
@@ -9,6 +9,8 @@ these are all todo, but:
 3. openstreetmap api: so we can organize meetups and stuff
 4. each member has a homepage: so each member can introduce themselves
 5. projects: stuff made for skyclan
+
+Invite only on purpose.
 
 In addition, we want to include better legacy support and noscript support. This will be completed after the features above are in a reasonably stable state.
 

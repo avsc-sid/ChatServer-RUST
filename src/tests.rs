@@ -2,10 +2,22 @@ use std::sync::Arc;
 
 use lazy_static::lazy_static;
 use rand::{thread_rng, Rng};
-use rocket::{local::asynchronous::Client, Rocket, Build, tokio::{sync::broadcast, self}, fs::FileServer, http::Status, time::OffsetDateTime};
+use rocket::{
+    fs::FileServer,
+    http::Status,
+    local::asynchronous::Client,
+    time::OffsetDateTime,
+    tokio::{self, sync::broadcast},
+    Build, Rocket,
+};
 use rocket_db_pools::Database;
 
-use crate::{structs::{Chat, Message}, routes::*, *, error::Error};
+use crate::{
+    error::Error,
+    routes::*,
+    structs::{Chat, Message},
+    *,
+};
 
 lazy_static! {
     static ref CONFIG: Config = Config::init();
@@ -14,12 +26,15 @@ lazy_static! {
 #[rocket::async_test]
 async fn static_files() -> Result<(), Error> {
     let client = Client::tracked(rocket()).await?;
-    let (req1, req2) = tokio::join!(client.get("/index.html").dispatch(), client.get("/").dispatch());
+    let (req1, req2) = tokio::join!(
+        client.get("/index.html").dispatch(),
+        client.get("/").dispatch()
+    );
 
     assert_eq!(req1.status(), req2.status());
     assert_eq!(req1.status(), Status::Ok);
     assert_eq!(req1.content_type(), req2.content_type());
-    
+
     let (s1, s2) = tokio::join!(req1.into_string(), req2.into_string());
 
     assert_eq!(s1, s2);
@@ -45,8 +60,8 @@ async fn messages() -> Result<(), Error> {
             content: CONFIG.generate_token(),
             replied_to: match rng.gen_bool(0.5) {
                 true => Some(CONFIG.generate_id()),
-                false => None
-            }
+                false => None,
+            },
         });
     }
 
@@ -74,7 +89,9 @@ async fn messages() -> Result<(), Error> {
 fn rocket() -> Rocket<Build> {
     rocket::build()
         .attach(Chat::init())
-        .manage(Arc::new(broadcast::channel::<Message>(CONFIG.chat_channel_capacity).0))
+        .manage(Arc::new(
+            broadcast::channel::<Message>(CONFIG.chat_channel_capacity).0,
+        ))
         .mount("/", routes![auth, logout_page, send_chat, websocket])
         .mount("/", FileServer::from(CONFIG.static_path.clone()))
 }
