@@ -281,7 +281,7 @@ pub async fn members_page(
 
     if token.is_none() {
         return Ok(Either::Left(Redirect::to(uri!(
-            "/auth.html?redirectTo=admin.html"
+            "/auth.html?redirectTo=members.html"
         ))));
     }
 
@@ -290,7 +290,7 @@ pub async fn members_page(
 
     if !db_exists!(token: token_value, db) {
         return Ok(Either::Left(Redirect::to(uri!(
-            "/auth.html?redirectTo=admin.html"
+            "/auth.html?redirectTo=members.html"
         ))));
     }
 
@@ -307,17 +307,18 @@ pub async fn members_page(
     .to_string();
 
     let rows = sqlx::query!(
-        "SELECT username, color, status, id FROM user ORDER BY CASE WHEN status == 0 THEN 255 ELSE ABS(status) END"
+        "SELECT username, color, status, id FROM user ORDER BY ABS(status)"
     )
     .fetch_all(&mut *db)
     .await?;
 
     for user in rows {
         html_to_return.push_str(&format!(
-            r#"<a href="members/{}">{}</a> status: {}<br>"#,
+            r#"<a href="members/{}">{}</a> status: {} {}<br>"#,
             user.id,
             user.username,
-            user.status.to_string()
+            user.status.to_string(),
+            user.status < 0 ? "[ADMIN]" : ""
         ));
         //if (red*0.299 + green*0.587 + blue*0.114) > 186 use #000000 else use #ffffff
         // do something special if unauthorized like a dropdown idk
@@ -444,8 +445,8 @@ pub async fn admin_page(
 <tr>
     <td><button onclick="createUser()">Create</button></td>
     <td><input placeholder="name" id="name"></input></td>
-    <td><input placeholder="color" id="color" autocomplete="off"></input></td>
-    <td><input placeholder="password" id="password" type="password" autocomplete="off"></input></td>
+    <td><input placeholder="color" id="color" name="color" autocomplete="off"></input></td>
+    <td><input placeholder="password" id="password" type="password" name="password" autocomplete="off"></input></td>
     <td><input placeholder="status" id="status"></input></td>
     <td><input placeholder="description" size="40" id="description"></input></td>
 </tr>

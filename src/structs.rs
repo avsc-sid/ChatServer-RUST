@@ -12,7 +12,7 @@ create_enums! {
     AdminRequests: [0 => Update, 1 => Create, 2 => Delete],
 
     // admins have a negative status
-    UserStatus: [0 => Unauthorized, 1 => Leader, 2 => Deputy, 3 => Healer, 4 => Mediator, 5 => SeniorWarrior, 6 => Warrior, 7 => Apprentice, 8 => Kit]
+    UserStatus: [0 => Leader, 1 => Deputy, 2 => Healer, 3 => Mediator, 4 => SeniorWarrior, 5 => Warrior, 6 => Apprentice, 7 => Kit, 127 => Unauthorized]
 }
 
 #[derive(Database)]
