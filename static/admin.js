@@ -97,5 +97,5 @@ async function createUser() {
 		"status" : userStatus.value,
 		"salt" : salt
 	})}` });
-	//location.reload();
+	location.reload();
 }
