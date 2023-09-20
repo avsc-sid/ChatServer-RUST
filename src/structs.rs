@@ -69,7 +69,7 @@ impl Message {
                 color: u.color as u32,
                 password: String::from_utf8(u.password).unwrap(),
                 salt: "".into(), // other users do not need access to the salt
-                status: u.status as i8,
+                status: Some(u.status as i8),
                 description: u.description,
             });
         }
@@ -125,9 +125,7 @@ pub struct User {
 
     #[serde(skip_serializing)]
     pub salt: String,
-
-    #[serde(skip_deserializing)]
-    pub status: i8,
+    pub status: Option<i8>,
 
     pub description: String,
 }
