@@ -82,7 +82,7 @@ impl Message {
         mut db: Connection<Chat>,
     ) -> Result<Message, Error> {
         let message_replied_to = sqlx::query!(
-            "SELECT author, timestamp, content, replied_to FROM message WHERE id = ?",
+            "SELECT author, timestamp, content, replied_to FROM messages WHERE id = ?",
             self.replied_to
         )
         .fetch_optional(&mut *db)

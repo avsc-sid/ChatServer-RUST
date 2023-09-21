@@ -295,7 +295,7 @@ pub async fn members_page(
     }
 
     // start generating html
-    let mut html_to_return = r#"
+    let mut html = r#"
 <!DOCTYPE html>
 <html>
     <head>
@@ -313,20 +313,25 @@ pub async fn members_page(
     .await?;
 
     for user in rows {
-        html_to_return.push_str(&format!(
-            r#"<a href="members/{}">{}</a> status: {} {}<br>"#,
+        html.push_str(&format!(
+            r#"<a href="members/{}">{}</a> status: {}"#,
             user.id,
             user.username,
             user.status.to_string(),
-            user.status < 0 ? "[ADMIN]" : ""
         ));
+
+        if user.status < 0 {
+            html.push_str(" [ADMIN]");
+        } 
+
+        html.push_str("<br>");
         //if (red*0.299 + green*0.587 + blue*0.114) > 186 use #000000 else use #ffffff
         // do something special if unauthorized like a dropdown idk
     }
 
-    html_to_return.push_str("</body></html>");
+    html.push_str("</body></html>");
 
-    Ok(Either::Right(RawHtml(html_to_return)))
+    Ok(Either::Right(RawHtml(html)))
 }
 
 // basically, render the description as HTML
@@ -394,7 +399,7 @@ pub async fn admin_page(
     }
 
     // make the header before we insert columns using sql
-    let mut html_to_return = String::from(
+    let mut html = String::from(
         r#"
 <!DOCTYPE html>
 <html>
@@ -423,7 +428,7 @@ pub async fn admin_page(
         .await?;
 
     for user in rows {
-        html_to_return.push_str(&format!(
+        html.push_str(&format!(
             r#"
 <tr>
     <td><button id="{0}" onclick="deleteUser({0})">Delete</button></td>
@@ -440,7 +445,7 @@ pub async fn admin_page(
 
     // add one extra row in case admin wants to make new user
     // browser thinks color and password is for logging in, so turn autocomplete off there
-    html_to_return.push_str(
+    html.push_str(
         r#"
 <tr>
     <td><button onclick="createUser()">Create</button></td>
@@ -459,7 +464,7 @@ pub async fn admin_page(
     "#,
     );
 
-    Ok(Either::Right(RawHtml(html_to_return)))
+    Ok(Either::Right(RawHtml(html)))
 }
 
 // this page isn't meant for websites to access.. auth.html will be replaced by logout.html if you
@@ -493,9 +498,8 @@ pub async fn register_page(
 #[get("/chat.html")]
 pub async fn send_chat(
     mut db: Connection<Chat>,
-    config: &State<Config>,
     jar: &CookieJar<'_>,
-) -> Result<Either<NamedFile, Redirect>, Error> {
+) -> Result<Either<RawHtml<String>, Redirect>, Error> {
     let token = jar.get_private("token");
 
     if token.is_none() {
@@ -507,15 +511,70 @@ pub async fn send_chat(
     let token = token.unwrap();
     let token_value = token.value();
 
-    if db_exists!(token: token_value, db) {
-        Ok(Either::Left(
-            NamedFile::open(format!("{}/chat.html", config.static_path)).await?,
-        ))
-    } else {
-        Ok(Either::Right(Redirect::to(uri!(
+    if !db_exists!(token: token_value, db) {
+        return Ok(Either::Right(Redirect::to(uri!(
             "/auth.html?redirectTo=chat.html"
-        ))))
+        ))));
     }
+
+    let mut html = r#"
+<!DOCTYPE html>
+<html lang="en">
+<head>
+        <title id="title-block">SkyChat</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <link id="statusDot" rel="icon" type="image/x-icon" href="logo.png">
+        <link rel="stylesheet" href="chat.css">
+</head>
+<body>
+        <ul id="messages">
+                <div id="messageContainer">
+    "#
+    .to_string();
+
+
+    let rows = sqlx::query!(
+        "SELECT * FROM (SELECT  * FROM messages ORDER BY timestamp DESC LIMIT 50) T ORDER BY timestamp"
+    )
+    .fetch_all(&mut *db)
+    .await?;
+
+    for message in rows {
+        let user = sqlx::query!(
+            "SELECT username, color FROM user WHERE id = ?",
+            message.author
+        )
+        .fetch_one(&mut *db)
+        .await;
+
+        if let Ok(u) = user {
+            html.push_str(&format!(r#"
+<li id="{0}">
+    <button class="timestamp" onclick="attemptReply({0}, '{1}')">{2}</button>
+    <span class="author" style="color: #{3:x}" data="{4}">{1}</span>: {5}
+</li>"#, 
+                message.timestamp, u.username, message.timestamp, u.color, 
+                message.author, message.content));
+        } 
+    } 
+
+    html.push_str(r#"
+    </div>
+                <div class="space"></div>
+        </ul>
+        <div id="messageButtons">
+                <!--<input display="none" style="left:-5000px" autocomplete="false"></input>-->
+                <input onclick="setTimeout(_=>{window.scrollTo(0,document.body.scrollHeight)},500)" id="message"
+                        autocomplete="off" placeholder="Enter a message">
+                <button id="send">Send</button>
+                <button id="reconnect">Reconnect</button>
+        </div>
+        <script src="chat.js" defer></script>
+</body>
+</html>
+    "#);
+
+    Ok(Either::Left(RawHtml(html)))
 }
 
 #[get("/chat/ws")]
@@ -563,7 +622,7 @@ pub async fn websocket(
                                         let message_id = loop {
                                             let id = generate_id_with_range(min, max);
                                             let duplicates = sqlx::query!(
-                                                "SELECT id FROM message WHERE id = ?",
+                                                "SELECT id FROM messages WHERE id = ?",
                                                 id
                                             )
                                             .fetch_all(&mut *db)
@@ -600,6 +659,18 @@ pub async fn websocket(
 
                                             m.author_id = u.user_id as u32;
                                             m.timestamp = OffsetDateTime::now_utc().unix_timestamp();
+                                            let _ = sqlx::query!(
+                                                "INSERT INTO messages
+                                            VALUES (?, ?, ?, ?, ?)",
+                                                m.id,
+                                                m.author_id,
+                                                m.timestamp,
+                                                m.content,
+                                                m.replied_to
+                                            )
+                                            .execute(&mut *db)
+                                            .await;
+
                                             let _ = tx.send(m);
                                         }
                                     }
