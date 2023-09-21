@@ -326,6 +326,7 @@ pub async fn members_page(
 
         html.push_str("<br>");
         //if (red*0.299 + green*0.587 + blue*0.114) > 186 use #000000 else use #ffffff
+        //https://stackoverflow.com/a/12043228
         // do something special if unauthorized like a dropdown idk
     }
 
