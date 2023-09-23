@@ -1,6 +1,7 @@
 use rand::{distributions::Alphanumeric, Rng};
 use rocket::serde::{json::Value, Deserialize, Serialize};
 use rocket_db_pools::{Connection, Database};
+use std::fmt;
 
 use crate::{create_enums, dotenv_get, error::Error};
 

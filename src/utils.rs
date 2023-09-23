@@ -44,6 +44,17 @@ macro_rules! create_enums {
                 ,None = -1
             }
 
+            impl fmt::Display for $name {
+                fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                    match *self {
+                        $(
+                            $name::$variants => write!(f, stringify!($variants))
+                        ),*
+                        ,$name::None => write!(f, "None"),
+                    }
+                } 
+            } 
+
             impl std::str::FromStr for $name {
                 type Err = ();
 

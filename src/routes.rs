@@ -312,22 +312,46 @@ pub async fn members_page(
     .fetch_all(&mut *db)
     .await?;
 
+    // the status thats currently being printed
+    let mut current_status = 0;
+    html.push_str(&format!(r#"<h2>{}</h2>"#,
+        UserStatus::from_int_unchecked(current_status as u8)
+    ));
+
     for user in rows {
+        // because the database contains negative numbers for admin
+        let status = user.status.abs(); 
+
+        if status > current_status {
+            current_status = status;
+            html.push_str(&format!(r#"<h2>{}</h2>"#,
+                UserStatus::from_int_unchecked(current_status as u8)
+            ));
+        } 
+
+        // figure out if text should be on light or dark background
+        let r = (user.color >> 16) & 0xff;
+        let g = (user.color >> 8) & 0xff;
+        let b = user.color & 0xff;
+
+        // per ITU-R BT.709
+        let luma = 0.2126 * (r as f32) + 0.7152 * (g as f32) + 0.0722 * (b as f32);
+
+        let background_color = if luma < 40.0 { 0xFFFFFF } else { 0x24273a };
+
         html.push_str(&format!(
-            r#"<a href="members/{}">{}</a> status: {}"#,
+            r#"<a href="members/{}" style="color: #{:x}; background-color: #{:x}">{}"#,
             user.id,
-            user.username,
-            user.status.to_string(),
+            user.color,
+            background_color,
+            user.username
         ));
 
         if user.status < 0 {
             html.push_str(" [ADMIN]");
         } 
 
-        html.push_str("<br>");
-        //if (red*0.299 + green*0.587 + blue*0.114) > 186 use #000000 else use #ffffff
-        //https://stackoverflow.com/a/12043228
-        // do something special if unauthorized like a dropdown idk
+        html.push_str("</a><br>");
     }
 
     html.push_str("</body></html>");
@@ -435,7 +459,7 @@ pub async fn admin_page(
     <td><button id="{0}" onclick="deleteUser({0})">Delete</button></td>
     <td><input placeholder="{1}"></input></td>
     <td><input placeholder="{2}"></input></td>
-    <td><input placeholder="password"></input></td>
+    <td><input placeholder="password" type="password"></input></td>
     <td><input placeholder="{3}"></input></td>
     <td><input placeholder="{4}" size="40"></input></td>
 </tr>
