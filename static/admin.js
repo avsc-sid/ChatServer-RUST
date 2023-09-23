@@ -38,7 +38,7 @@ async function update() {
 
 		if ((value  = userTable.rows[i].cells[Table.COLOR].firstChild.value) != "" && !isNaN(value)) {
 			editedAnything = true;
-			user["color"] = value;
+			user["color"] = parseInt(value);
 		} 
 
 		if ((value  = userTable.rows[i].cells[Table.PASSWORD].firstChild.value) != "") { editedAnything = true; // since this is the password, we need to take some extra care and do some hashing.
@@ -48,7 +48,7 @@ async function update() {
 
 		if ((value  = userTable.rows[i].cells[Table.STATUS].firstChild.value) != "" && !isNaN(value)) {
 			editedAnything = true;
-			user["status"] = value;
+			user["status"] = parseInt(value);
 		} 
 
 		if ((value  = userTable.rows[i].cells[Table.DESCRIPTION].firstChild.value) != "") {
@@ -97,5 +97,5 @@ async function createUser() {
 		"status" : parseInt(userStatus.value),
 		"salt" : salt
 	})}` });
-	//location.reload();
+	location.reload();
 }

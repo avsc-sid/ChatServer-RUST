@@ -1,6 +1,7 @@
 use rand::{distributions::Alphanumeric, Rng};
 use rocket::serde::{json::Value, Deserialize, Serialize};
 use rocket_db_pools::{Connection, Database};
+use std::fmt;
 
 use crate::{create_enums, dotenv_get, error::Error};
 
@@ -12,7 +13,7 @@ create_enums! {
     AdminRequests: [0 => Update, 1 => Create, 2 => Delete],
 
     // admins have a negative status
-    UserStatus: [0 => Unauthorized, 1 => Leader, 2 => Deputy, 3 => Healer, 4 => Mediator, 5 => SeniorWarrior, 6 => Warrior, 7 => Apprentice, 8 => Kit]
+    UserStatus: [0 => Leader, 1 => Deputy, 2 => Healer, 3 => Mediator, 4 => SeniorWarrior, 5 => Warrior, 6 => Apprentice, 7 => Kit, 127 => Unauthorized]
 }
 
 #[derive(Database)]
@@ -82,7 +83,7 @@ impl Message {
         mut db: Connection<Chat>,
     ) -> Result<Message, Error> {
         let message_replied_to = sqlx::query!(
-            "SELECT author, timestamp, content, replied_to FROM message WHERE id = ?",
+            "SELECT author, timestamp, content, replied_to FROM messages WHERE id = ?",
             self.replied_to
         )
         .fetch_optional(&mut *db)

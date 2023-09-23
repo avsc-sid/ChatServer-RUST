@@ -1,7 +1,7 @@
 -- Add migration script here
 PRAGMA foreign_keys = ON;
 
-CREATE TABLE IF NOT EXISTS "message" (
+CREATE TABLE IF NOT EXISTS "messages" (
 	"id"	INTEGER NOT NULL UNIQUE,
 	"author"	INTEGER NOT NULL,
 	"timestamp"	INTEGER NOT NULL,

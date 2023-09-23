@@ -17,6 +17,12 @@ let send = document.getElementById("send"); // selects send button to emulate ke
 let reconnectButton = document.getElementById("reconnect"); // selects reconnect to enable disable button as needed
 let replyTo = null;
 
+// first, convert the timestamps to localtime that have been generated and placed for us by the server
+for (var i = 0; i < messages.children.length; i++) {
+	let text = messages.children[i].children[0].textContent;
+	messages.children[i].children[0].textContent = new Date(parseInt(text) * 1000).toLocaleTimeString();
+} 
+
 setupConnection();
 
 // colors in the database are stored as integers so converting to rgb is necessary
@@ -100,7 +106,6 @@ reconnectButton.addEventListener("click", () => {
 messageInput.addEventListener("keypress", function(event) {
 	if (event.key === "Enter") {
 		event.preventDefault(); // cancel default operation
-		messageInput.focus();
 		send.click();
 	}
 });
