@@ -192,23 +192,65 @@ pub async fn admin(
                 for (key, value) in json {
                     let user_id: u32 = key.parse()?;
 
-                    let u = serde_json::from_str::<User>(value.to_string().as_str())?;
-                    let hashed_pswd = Sha512::digest(u.password.as_bytes());
-                    let hashed_pswd = format!("{:x}", hashed_pswd);
+                    let hashed_pswd = if let Some(pswd) = value.get("password") {
+                        let hashed = Sha512::digest(pswd.as_str().unwrap_or("").as_bytes());
+                        format!("{:x}", hashed)
+                    } else {
+                        "".to_string()
+                    };
 
-                    sqlx::query!(
-                        "UPDATE user SET username = ?, color = ?, password = ?, 
-                        salt = ?, status = ?, description = ? WHERE id = ?",
-                        u.username,
-                        u.color,
-                        hashed_pswd,
-                        u.salt,
-                        u.status,
-                        u.description,
-                        user_id
-                    )
-                    .execute(&mut *db)
-                    .await?;
+                    if let Some(v) = value.get("username") {
+                        if let Some(s) = v.as_str() {
+                            sqlx::query!(
+                                "UPDATE user SET username = ? WHERE id = ?",
+                                s, user_id
+                            )
+                            .execute(&mut *db)
+                            .await?;
+                        }
+                    }
+
+                    if let Some(v) = value.get("color") {
+                        if let Some(s) = v.as_i64() {
+                            sqlx::query!(
+                                "UPDATE user SET color = ? WHERE id = ?",
+                                s, user_id
+                            )
+                            .execute(&mut *db)
+                            .await?;
+                        }
+                    }
+
+                    if let Some(v) = value.get("status") {
+                        if let Some(s) = v.as_i64() {
+                            sqlx::query!(
+                                "UPDATE user SET status = ? WHERE id = ?",
+                                s, user_id
+                            )
+                            .execute(&mut *db)
+                            .await?;
+                        }
+                    }
+
+                    if let Some(v) = value.get("description") {
+                        if let Some(s) = v.as_str() {
+                            sqlx::query!(
+                                "UPDATE user SET description = ? WHERE id = ?",
+                                s, user_id
+                            )
+                            .execute(&mut *db)
+                            .await?;
+                        }
+                    }
+
+                    if !hashed_pswd.is_empty() {
+                        sqlx::query!(
+                            "UPDATE user SET password = ? WHERE id = ?",
+                            hashed_pswd, user_id
+                        )
+                        .execute(&mut *db)
+                        .await?;
+                    }
                 }
                 return Ok(json!({
                     "status": 200
@@ -218,7 +260,6 @@ pub async fn admin(
             Err(Error::NotFound)
         }
         AdminRequests::Create => {
-            println!("{}", data);
             let user = serde_json::from_str::<User>(data.as_str())?;
 
             if db_exists!(username: user.username, db) {
