@@ -181,10 +181,9 @@ pub async fn admin(
                     let user_id: u32 = key.parse()?;
 
                     let hashed_pswd = if let Some(pswd) = value.get("password") {
-                        let hashed = Sha512::digest(pswd.as_str().unwrap_or("").as_bytes());
-                        format!("{:x}", hashed)
+                        Sha512::digest(pswd.as_str().unwrap_or("").as_bytes()).to_vec()
                     } else {
-                        "".to_string()
+                        vec![]
                     };
 
                     if let Some(v) = value.get("username") {
@@ -232,12 +231,16 @@ pub async fn admin(
                     }
 
                     if !hashed_pswd.is_empty() {
-                        sqlx::query!(
-                            "UPDATE user SET password = ? WHERE id = ?",
-                            hashed_pswd, user_id
-                        )
-                        .execute(&mut *db)
-                        .await?;
+                        if let Some(v) = value.get("salt") {
+                            if let Some(salt) = v.as_str() {
+                                sqlx::query!(
+                                    "UPDATE user SET password = ?, salt = ? WHERE id = ?",
+                                    hashed_pswd, salt, user_id
+                                )
+                                .execute(&mut *db)
+                                .await?;
+                            }
+                        }
                     }
                 }
                 return Ok(json!({

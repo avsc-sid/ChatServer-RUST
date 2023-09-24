@@ -43,7 +43,7 @@ async function update() {
 
 		if ((value  = userTable.rows[i].cells[Table.PASSWORD].firstChild.value) != "") { editedAnything = true; // since this is the password, we need to take some extra care and do some hashing.
 			user["salt"] = bcrypt.genSaltSync(HASH_ITERATIONS);
-			user["password"] = bcrypt.hashSync(value, data[id + "salt"]);
+			user["password"] = bcrypt.hashSync(value, user["salt"]);
 		} 
 
 		if ((value  = userTable.rows[i].cells[Table.STATUS].firstChild.value) != "" && !isNaN(value)) {
