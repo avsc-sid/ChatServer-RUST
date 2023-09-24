@@ -335,7 +335,8 @@ pub async fn members_page(
     .await?;
 
     // the status thats currently being printed
-    let mut current_status = 0;
+    // skipping 0 because thats None
+    let mut current_status = 1;
     html.push_str(&format!(r#"<h2>{}</h2>"#,
         UserStatus::from_int_unchecked(current_status as u8)
     ));
@@ -351,22 +352,12 @@ pub async fn members_page(
             ));
         } 
 
-        // figure out if text should be on light or dark background
-        let r = (user.color >> 16) & 0xff;
-        let g = (user.color >> 8) & 0xff;
-        let b = user.color & 0xff;
-
-        // per ITU-R BT.709
-        let luma = 0.2126 * (r as f32) + 0.7152 * (g as f32) + 0.0722 * (b as f32);
-
-        let background_color = if luma < 40.0 { 0xFFFFFF } else { 0x24273a };
-
         if let Some(id) = user.id {
             html.push_str(&format!(
                 r#"<a href="members/{}" style="color: #{:x}; background-color: #{:x}">{}"#,
                 id,
                 user.color,
-                background_color,
+                if is_too_light!(user.color) { 0xFFFFFF } else { 0x24273a },
                 user.username
             ));
         } 

@@ -33,9 +33,9 @@ macro_rules! create_enums {
             #[derive(Debug, Clone, Copy, PartialEq)]
             pub enum $name {
                 $(
-                    $variants = $count
+                    $variants = $count + 1
                 ),*
-                ,None = -1
+                ,None = 0 
             }
 
             impl fmt::Display for $name {
@@ -183,5 +183,17 @@ macro_rules! is_admin {
         } else {
             false
         }
+    }};
+}
+
+#[macro_export]
+macro_rules! is_too_light {
+    ($color:expr) => {{
+        // per ITU-R BT.709
+        let r = ($color >> 16) & 0xff;
+        let g = ($color >> 8 ) & 0xff;
+        let b = ($color      ) & 0xff;
+
+        0.2126 * (r as f32) + 0.7152 * (g as f32) + 0.0722 * (b as f32) < 40.0
     }};
 }
