@@ -127,20 +127,10 @@ pub async fn auth(
                 return Err(Error::UserCreation);
             }
 
-            // generate a unique ID
-            let id = loop {
-                let id = config.generate_id();
-
-                if !db_exists!(id: id, db) {
-                    break id;
-                }
-            };
-
             let hashed_password = Sha512::digest(user.password.as_bytes()).to_vec();
 
             sqlx::query!(
-                "INSERT INTO user VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id,
+                "INSERT INTO user (username, color, password, salt, status, description) VALUES (?, ?, ?, ?, ?, ?)",
                 username,
                 user.color,
                 hashed_password,
@@ -153,8 +143,7 @@ pub async fn auth(
 
             Ok(json!({
                 "status": 200,
-                "message": "Created user successfully",
-                "id": id
+                "message": "Created user successfully"
             }))
         }
         AuthRequests::Logout => {
@@ -174,7 +163,6 @@ pub async fn auth(
 pub async fn admin(
     mut db: Connection<Chat>,
     jar: &CookieJar<'_>,
-    config: &State<Config>,
     mut data: String,
 ) -> JsonResult {
     if !is_admin!(db, jar) && data.len() <= 1 {
@@ -266,20 +254,10 @@ pub async fn admin(
                 return Err(Error::UserCreation);
             }
 
-            // generate a unique ID
-            let id = loop {
-                let id = config.generate_id();
-
-                if !db_exists!(id: id, db) {
-                    break id;
-                }
-            };
-
             let hashed_password = Sha512::digest(user.password.as_bytes()).to_vec();
 
             sqlx::query!(
-                "INSERT INTO user VALUES (?, ?, ?, ?, ?, ?, ?)",
-                id,
+                "INSERT INTO user (username, color, password, salt, status, description) VALUES (?, ?, ?, ?, ?, ?)",
                 user.username,
                 user.color,
                 hashed_password,
@@ -380,13 +358,15 @@ pub async fn members_page(
 
         let background_color = if luma < 40.0 { 0xFFFFFF } else { 0x24273a };
 
-        html.push_str(&format!(
-            r#"<a href="members/{}" style="color: #{:x}; background-color: #{:x}">{}"#,
-            user.id,
-            user.color,
-            background_color,
-            user.username
-        ));
+        if let Some(id) = user.id {
+            html.push_str(&format!(
+                r#"<a href="members/{}" style="color: #{:x}; background-color: #{:x}">{}"#,
+                id,
+                user.color,
+                background_color,
+                user.username
+            ));
+        } 
 
         if user.status < 0 {
             html.push_str(" [ADMIN]");
@@ -647,7 +627,6 @@ pub async fn send_chat(
 pub async fn websocket(
     ws: ws::WebSocket,
     mut db: Connection<Chat>,
-    config: &State<Config>,
     jar: &CookieJar<'_>,
     queue: &State<Arc<Sender<Message>>>,
     mut end: Shutdown,
@@ -669,8 +648,6 @@ pub async fn websocket(
     let mut rx = queue.subscribe();
     let tx = Arc::clone(queue);
 
-    let (min, max) = (config.id_min_value, config.id_max_value);
-
     Ok({
         ws::Stream! { ws =>
             let mut ws = ws;
@@ -685,23 +662,6 @@ pub async fn websocket(
                                 ChatRequests::RelayedMessage => {
                                     if let Ok(mut m) = serde_json::from_str::<Message>(t.as_str()) {
                                         // query here before broadcasting
-                                        let message_id = loop {
-                                            let id = generate_id_with_range(min, max);
-                                            let duplicates = sqlx::query!(
-                                                "SELECT id FROM messages WHERE id = ?",
-                                                id
-                                            )
-                                            .fetch_all(&mut *db)
-                                            .await;
-
-                                            if let Ok(d) = duplicates {
-                                                if d.is_empty() {
-                                                    break id;
-                                                }
-                                            }
-                                        };
-                                        m.id = message_id;
-
                                         let user_id = sqlx::query!(
                                             "SELECT user_id FROM token WHERE token = ?;",
                                             token_value,
@@ -726,9 +686,8 @@ pub async fn websocket(
                                             m.author_id = u.user_id as u32;
                                             m.timestamp = OffsetDateTime::now_utc().unix_timestamp();
                                             let _ = sqlx::query!(
-                                                "INSERT INTO messages
-                                            VALUES (?, ?, ?, ?, ?)",
-                                                m.id,
+                                                "INSERT INTO messages (author, timestamp, content, replied_to)
+                                            VALUES (?, ?, ?, ?)",
                                                 m.author_id,
                                                 m.timestamp,
                                                 m.content,

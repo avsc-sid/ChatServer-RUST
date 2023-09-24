@@ -136,8 +136,6 @@ pub struct Config {
     pub static_path: String,
     pub token_len: usize,
     pub chat_channel_capacity: usize,
-    pub id_min_value: u32,
-    pub id_max_value: u32,
     pub allow_user_creation: bool,
     pub domain: String,
 }
@@ -148,8 +146,6 @@ impl Config {
             static_path: dotenv_get!("STATIC_PATH"),
             token_len: dotenv_get!("TOKEN_LEN", usize),
             chat_channel_capacity: dotenv_get!("CHAT_CHANNEL_CAPACITY", usize),
-            id_min_value: dotenv_get!("ID_MIN_VALUE", u32),
-            id_max_value: dotenv_get!("ID_MAX_VALUE", u32),
             allow_user_creation: dotenv_get!("ALLOW_USER_CREATION", bool),
             domain: dotenv_get!("DOMAIN"),
         }
@@ -161,9 +157,5 @@ impl Config {
             .take(self.token_len)
             .map(char::from)
             .collect()
-    }
-
-    pub fn generate_id(&self) -> u32 {
-        rand::thread_rng().gen_range(self.id_min_value..self.id_max_value)
     }
 }

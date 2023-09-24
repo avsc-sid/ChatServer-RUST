@@ -2,12 +2,11 @@
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS "messages" (
-	"id"	INTEGER NOT NULL UNIQUE,
+	"id"	INTEGER PRIMARY KEY,
 	"author"	INTEGER NOT NULL,
 	"timestamp"	INTEGER NOT NULL,
 	"content"	TEXT NOT NULL,
 	"replied_to"	INTEGER,
-	PRIMARY KEY("id"),
 	FOREIGN KEY("author") REFERENCES "user"("id"),
 	FOREIGN KEY("replied_to") REFERENCES "messages"("id")
 );
@@ -29,7 +28,7 @@ CREATE TABLE IF NOT EXISTS "token" (
 
 -- id is only for storing the author in messages which saves memory
 CREATE TABLE IF NOT EXISTS "user" (
-	"id"	INTEGER NOT NULL PRIMARY KEY,
+	"id"	INTEGER PRIMARY KEY,
 	"username"	TEXT NOT NULL UNIQUE,
 	"color"	INTEGER NOT NULL,
 	"password"	BLOB NOT NULL,

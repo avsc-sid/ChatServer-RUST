@@ -1,5 +1,3 @@
-use rand::Rng;
-
 pub fn nibble_to_hexchar(b: &u8) -> char {
     match b {
         0 => '0',
@@ -26,10 +24,6 @@ pub fn u8_to_hex_string(b: &u8) -> [char; 2] {
     let upper = nibble_to_hexchar(&((b & 0xf0) >> 4));
     let lower = nibble_to_hexchar(&(b & 0x0f));
     [upper, lower]
-}
-
-pub fn generate_id_with_range(min: u32, max: u32) -> u32 {
-    rand::thread_rng().gen_range(min..max)
 }
 
 #[macro_export]
