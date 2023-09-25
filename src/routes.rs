@@ -359,7 +359,7 @@ pub async fn members_page(
             user.username
         ));
 
-        if user.status < 0 {
+        if user.status <= 0 {
             html.push_str(" [ADMIN]");
         } 
 

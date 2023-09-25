@@ -202,7 +202,7 @@ macro_rules! is_admin {
 
                 if let Ok(Some(status)) = admin {
                     // admin is any negative number
-                    status.status < 0
+                    status.status <= 0
                 } else {
                     false
                 }
