@@ -135,7 +135,7 @@ pub async fn auth(
                 user.color,
                 hashed_password,
                 user.salt,
-                UserStatus::Unauthorized as u8,
+                UserStatus::None as u8,
                 user.description
             )
             .execute(&mut *db)
@@ -335,20 +335,19 @@ pub async fn members_page(
     .await?;
 
     // the status thats currently being printed
-    // skipping 0 because thats None
-    let mut current_status = 1;
+    let mut current_status = UserStatus::Leader;
     html.push_str(&format!(r#"<h2>{}</h2>"#,
         UserStatus::from_int_unchecked(current_status as u8)
     ));
 
     for user in rows {
         // because the database contains negative numbers for admin
-        let status = user.status.abs(); 
+        let status = UserStatus::from_int_unchecked(user.status.abs() as u8); 
 
-        if status > current_status {
+        if status as u8 > current_status as u8 {
             current_status = status;
             html.push_str(&format!(r#"<h2>{}</h2>"#,
-                UserStatus::from_int_unchecked(current_status as u8)
+                    status
             ));
         } 
 
@@ -679,6 +678,9 @@ pub async fn websocket(
 
                                             m.author_id = u.user_id as u32;
                                             m.timestamp = OffsetDateTime::now_utc().unix_timestamp();
+
+                                            m.content = sanitize_html(&m.content);
+
                                             let _ = sqlx::query!(
                                                 "INSERT INTO messages (author, timestamp, content, replied_to)
                                             VALUES (?, ?, ?, ?)",

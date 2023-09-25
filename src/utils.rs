@@ -26,6 +26,35 @@ pub fn u8_to_hex_string(b: &u8) -> [char; 2] {
     [upper, lower]
 }
 
+pub fn sanitize_html(html: &String) -> String {
+    // this algorithm right now is very basic.. it closes open html
+    let mut open_html = false;
+
+    for c in html.chars() {
+        if c == '<' {
+            if open_html {
+                return "<i>Invalid opening bracket in HTML.</i>".to_string();
+            } 
+
+            open_html = true;
+        } 
+
+        if c == '>' {
+            if !open_html {
+                return "<i>Invalid closing bracket in HTML.</i>".to_string();
+            } 
+
+            open_html = false;
+        } 
+    } 
+
+    if open_html {
+        return format!("{}>", html);
+    } 
+
+    html.to_string()
+} 
+
 #[macro_export]
 macro_rules! create_enums {
     ($($name:ident: [$($count:literal => $variants:ident),*]),+) => {
@@ -33,9 +62,9 @@ macro_rules! create_enums {
             #[derive(Debug, Clone, Copy, PartialEq)]
             pub enum $name {
                 $(
-                    $variants = $count + 1
+                    $variants = $count
                 ),*
-                ,None = 0 
+                ,None = 127 
             }
 
             impl fmt::Display for $name {
