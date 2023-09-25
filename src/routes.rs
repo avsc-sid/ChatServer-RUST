@@ -353,7 +353,7 @@ pub async fn members_page(
 
         if let Some(id) = user.id {
             html.push_str(&format!(
-                r#"<a href="members/{}" style="color: #{:x}; background-color: #{:x}">{}"#,
+                r#"<a href="members/{:?}" style="color: #{:x}; background-color: #{:x}">{}"#,
                 id,
                 user.color,
                 if is_too_light!(user.color) { 0xFFFFFF } else { 0x24273a },
