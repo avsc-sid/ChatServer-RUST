@@ -322,7 +322,7 @@ pub async fn members_page(
     }
 
     // start generating html
-    let mut html = r#"
+    let mut html = String::from(r#"
 <!DOCTYPE html>
 <html>
     <head>
@@ -330,8 +330,8 @@ pub async fn members_page(
     </head>
     <body>
         <h1>Members</h1>
-    "#
-    .to_string();
+    "#);
+    
 
     let rows = sqlx::query!(
         "SELECT username, color, status, id FROM user ORDER BY ABS(status)"
@@ -559,7 +559,7 @@ pub async fn send_chat(
         ))));
     }
 
-    let mut html = r#"
+    let mut html = String::from(r#"
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -572,7 +572,7 @@ pub async fn send_chat(
         <ul id="messages">
                 <div id="messageContainer">
     "#
-    .to_string();
+    );
 
 
     let rows = sqlx::query!(
@@ -590,13 +590,15 @@ pub async fn send_chat(
         .await;
 
         if let Ok(u) = user {
-            html.push_str(&format!(r#"
+            if let Some(id) = message.id {
+                html.push_str(&format!(r#"
 <li id="{0}">
-    <button class="timestamp" onclick="attemptReply({0}, '{1}')">{2}</button>
-    <span class="author" style="color: #{3:x}" data="{4}">{1}</span>: {5}
+    <button class="timestamp" onclick="attemptReply({1}, '{2}')">{3}</button>
+    <span class="author" style="color: #{4:x}" data="{5}">{2}</span>: {6}
 </li>"#, 
-                message.timestamp, u.username, message.timestamp, u.color, 
-                message.author, message.content));
+                    id, message.timestamp, u.username, message.timestamp, u.color, 
+                    message.author, message.content));
+            }
         } 
     } 
 
@@ -632,7 +634,7 @@ pub async fn websocket(
     let token_value;
 
     if let Some(t) = token {
-        token_value = t.value().to_string();
+        token_value = String::from(t.value());
         if !db_exists!(token: token_value, db) {
             return Err(Error::Auth);
         }
@@ -682,18 +684,22 @@ pub async fn websocket(
                                             m.author_id = u.user_id as u32;
                                             m.timestamp = OffsetDateTime::now_utc().unix_timestamp();
 
-                                            m.content = sanitize_html(&m.content);
+                                            m.content = sanitize_html(&mut m.content);
 
-                                            let _ = sqlx::query!(
+                                            let q = sqlx::query!(
                                                 "INSERT INTO messages (author, timestamp, content, replied_to)
-                                            VALUES (?, ?, ?, ?)",
+                                            VALUES (?, ?, ?, ?) RETURNING id",
                                                 m.author_id,
                                                 m.timestamp,
                                                 m.content,
                                                 m.replied_to
                                             )
-                                            .execute(&mut *db)
+                                            .fetch_one(&mut *db)
                                             .await;
+
+                                            if let Ok(user) = q {
+                                                m.id = user.id as u32;
+                                            } 
 
                                             let _ = tx.send(m);
                                         }

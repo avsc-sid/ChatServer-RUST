@@ -18,9 +18,26 @@ let reconnectButton = document.getElementById("reconnect"); // selects reconnect
 let replyTo = null;
 
 // first, convert the timestamps to localtime that have been generated and placed for us by the server
-for (var i = 0; i < messages.children.length; i++) {
+
+let previous = new Date(1970, 1, 1);
+
+for (let i = 0; i < messages.children.length; i++) {
 	let text = messages.children[i].children[0].textContent;
-	messages.children[i].children[0].textContent = new Date(parseInt(text) * 1000).toLocaleTimeString();
+	let current = new Date(parseInt(text) * 1000);
+
+	if (previous.getDate() < current.getDate() ||
+		previous.getMonth() < current.getMonth() ||
+		previous.getFullYear() < current.getFullYear()) {
+
+		let date = document.createElement("i");
+		date.textContent = current.toString();
+
+		messages.insertBefore(date, messages.children[i - 1]);
+		i++;
+		previous = current;
+	} 
+
+	messages.children[i].children[0].textContent = current.toLocaleTimeString();
 } 
 
 setupConnection();
@@ -28,7 +45,7 @@ setupConnection();
 // colors in the database are stored as integers so converting to rgb is necessary
 function toColor(num) {
     num >>>= 0;
-    var b = num & 0xFF,
+    let b = num & 0xFF,
         g = (num & 0xFF00) >>> 8,
         r = (num & 0xFF0000) >>> 16;
     return "rgb(" + [r, g, b].join(",") + ")";
