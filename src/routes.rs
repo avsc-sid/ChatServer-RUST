@@ -13,6 +13,11 @@ use ws::Message::*;
 
 use crate::{error::Error, structs::*, utils::*, *};
 
+#[catch(500)]
+pub async fn internal_error() -> &'static str {
+    "we had a skill issue"
+} 
+
 #[post("/auth", data = "<auth>")]
 pub async fn auth(
     mut db: Connection<Chat>,
