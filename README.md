@@ -16,6 +16,7 @@ this is the full stack code for skychat, codename `collo`
 4. better noscript/outdated js support
 5. migrate off of html_sanitizer and ship your own
 6. remove bcrypt.js to fully be in public domain (wasm, maybe)
+7. better error pages
 
 ## Install
 This has been configured to work pretty well even if it is hosted on a relative path, but just `cargo run -r` will get the job done. This is used with nginx.
