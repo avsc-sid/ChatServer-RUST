@@ -9,7 +9,7 @@ pub type JsonResult = Result<Value, Error>;
 
 create_enums! {
     AuthRequests: [0 => RequestSalt, 1 => GenerateToken, 2 => Register, 3 => Logout],
-    ChatRequests: [0 => RelayedMessage, 1 => IsAlive, 2 => JumpToStart, 3 => LoadMoreMessages],
+    ChatRequests: [0 => RelayedMessage, 1 => LoadMoreMessages],
     AdminRequests: [0 => Update, 1 => Create, 2 => Delete],
 
     // admins have a negative status

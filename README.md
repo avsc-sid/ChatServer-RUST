@@ -3,16 +3,19 @@ this is the full stack code for skychat, codename `collo`
 [view here](https://skyclan.us.to)
 
 ## Features 
-these are all todo, but:
-1. bl0ft: the standard encryption chat
-2. bl4ze: the e2e chat
-3. openstreetmap api: so we can organize meetups and stuff
-4. each member has a homepage: so each member can introduce themselves
-5. projects: stuff made for skyclan
+1. members page
+2. built in chat
+3. login and register (with admin approval system!)
+4. admin console
+5. strong client side password hashing + rehashed on server!
 
-Invite only on purpose.
-
-In addition, we want to include better legacy support and noscript support. This will be completed after the features above are in a reasonably stable state.
+## Todo 
+1. Ping other users support (in chat)
+2. e2e encryption
+3. invite only
+4. better noscript/outdated js support
+5. migrate off of html_sanitizer and ship your own
+6. remove bcrypt.js to fully be in public domain (wasm, maybe)
 
 ## Install
 This has been configured to work pretty well even if it is hosted on a relative path, but just `cargo run -r` will get the job done. This is used with nginx.
