@@ -590,8 +590,9 @@ pub async fn send_chat(
         .await;
 
         if let Ok(u) = user {
+            //TODO: idt this works
             html.push_str(&format!(r#"
-<li id="{0}">
+<li id="{0:?}">
     <button class="timestamp" onclick="attemptReply({1}, '{2}')">{3}</button>
     <span class="author" style="color: #{4:x}" data="{5}">{2}</span>: {6}
 </li>"#, 

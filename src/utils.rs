@@ -1,5 +1,3 @@
-use html_sanitizer::TagParser;
-
 pub fn nibble_to_hexchar(b: &u8) -> char {
     match b {
         0 => '0',
@@ -29,15 +27,33 @@ pub fn u8_to_hex_string(b: &u8) -> [char; 2] {
 }
 
 pub fn sanitize_html(html: &mut String) -> String {
-    let mut tag_parser = TagParser::new(&mut html.as_bytes());
-    
-    tag_parser.walk(|tag| {
-        if tag.name == "html" || tag.name == "body" || tag.name == "head" {
-            tag.ignore_self();
-        } else if tag.name == "script" {
-            tag.rewrite_as(String::from("<i>JavaScript Omitted</i>"));
-        } 
-    })
+     // this algorithm right now is very basic.. it closes open html
+     let mut open_html = false;
+ 
+     for c in html.chars() {
+         if c == '<' {
+             if open_html {
+                 return "<i>Invalid opening bracket in HTML.</i>".to_string();
+             } 
+ 
+             open_html = true;
+         } 
+ 
+         if c == '>' {
+             if !open_html {
+                 return "<i>Invalid closing bracket in HTML.</i>".to_string();
+             } 
+ 
+             open_html = false;
+
+         } 
+
+    } 
+
+    if open_html {
+        return format!("{}>", html);
+    } 
+    html.to_string()
 } 
 
 #[macro_export]
