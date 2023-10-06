@@ -50,16 +50,16 @@ async fn messages() -> Result<(), Error> {
     let mut rng = thread_rng();
     let mut messages: Vec<Message> = vec![];
 
-    for _ in 0..50 {
+    for i in 0..50 {
         messages.push(Message {
-            id: CONFIG.generate_id(),
-            author_id: CONFIG.generate_id(),
+            id: i,
+            author_id: i+2,
             author_name: CONFIG.generate_token(),
             author_color: rng.gen(),
             timestamp: OffsetDateTime::now_utc().unix_timestamp(),
             content: CONFIG.generate_token(),
             replied_to: match rng.gen_bool(0.5) {
-                true => Some(CONFIG.generate_id()),
+                true => Some(i+1),
                 false => None,
             },
         });
