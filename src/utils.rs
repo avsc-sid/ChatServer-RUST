@@ -26,7 +26,7 @@ pub fn u8_to_hex_string(b: &u8) -> [char; 2] {
     [upper, lower]
 }
 
-pub fn sanitize_html(html: &mut String) -> String {
+pub fn sanitize_html(html: &String) -> String {
      // this algorithm right now is very basic.. it closes open html
      let mut open_html = false;
  

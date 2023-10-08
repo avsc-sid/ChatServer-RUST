@@ -347,7 +347,7 @@ pub async fn members_page(
 
     for user in rows {
         // because the database contains negative numbers for admin
-        let status = UserStatus::from_int_unchecked(user.status.abs() as u8); 
+        let status = UserStatus::from_int_unchecked(user.status.unsigned_abs() as u8); 
 
         if status as u8 > current_status as u8 {
             current_status = status;
@@ -690,7 +690,7 @@ pub async fn websocket(
                                             m.author_id = u.user_id as u32;
                                             m.timestamp = OffsetDateTime::now_utc().unix_timestamp();
 
-                                            m.content = sanitize_html(&mut m.content);
+                                            m.content = sanitize_html(&m.content);
 
                                             let q = sqlx::query!(
                                                 "INSERT INTO messages (author, timestamp, content, replied_to)
