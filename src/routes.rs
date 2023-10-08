@@ -356,13 +356,15 @@ pub async fn members_page(
             ));
         } 
 
-        html.push_str(&format!(
-            r#"<a href="members/{:?}" style="color: #{:x}; background-color: #{:x}">{}"#,
-            user.id,
-            user.color,
-            if is_too_light!(user.color) { 0xFFFFFF } else { 0x24273a },
-            user.username
-        ));
+        if let Some(id) = user.id {
+            html.push_str(&format!(
+                r#"<a href="members/{:?}" style="color: #{:x}; background-color: #{:x}">{}"#,
+                id,
+                user.color,
+                if is_too_light!(user.color) { 0xFFFFFF } else { 0x24273a },
+                user.username
+            ));
+        }
 
         if user.status <= 0 {
             html.push_str(" [ADMIN]");
@@ -452,12 +454,14 @@ pub async fn admin_page(
     </head>
     <body>
         <p><b>Warning:</b>Passing incorrect values can corrupt the database.</p>
+        <noscript><p>Enter the <b>hashed password</b>into the password fields as JS is disabled.</p></noscript>
         <table id="userTable">
             <tr>
                 <th>Delete?</th>
                 <th>Username</th>
                 <th>Color</th>
                 <th>Password</th>
+                <noscript><th>Salt</th></noscript>
                 <th>Status</th>
                 <th>Description</th>
             </tr>
@@ -477,6 +481,7 @@ pub async fn admin_page(
     <td><input placeholder="{1}"></input></td>
     <td><input placeholder="{2}"></input></td>
     <td><input placeholder="password" type="password"></input></td>
+    <noscript><td><input placeholder="salt"></input></td></noscript>
     <td><input placeholder="{3}"></input></td>
     <td><input placeholder="{4}" size="40"></input></td>
 </tr>
@@ -494,6 +499,7 @@ pub async fn admin_page(
     <td><input placeholder="name" id="name"></input></td>
     <td><input placeholder="color" id="color" name="color" autocomplete="off"></input></td>
     <td><input placeholder="password" id="password" type="password" name="password" autocomplete="off"></input></td>
+    <noscript><td><input placeholder="salt"></input></td></noscript>
     <td><input placeholder="status" id="status"></input></td>
     <td><input placeholder="description" size="40" id="description"></input></td>
 </tr>
@@ -590,14 +596,15 @@ pub async fn send_chat(
         .await;
 
         if let Ok(u) = user {
-            //TODO: idt this works
-            html.push_str(&format!(r#"
+            if let Some(id) = message.id {
+                html.push_str(&format!(r#"
 <li id="{0:?}">
     <button class="timestamp" onclick="attemptReply({1}, '{2}')">{3}</button>
     <span class="author" style="color: #{4:x}" data="{5}">{2}</span>: {6}
 </li>"#, 
-                message.id, message.timestamp, u.username, message.timestamp, u.color, 
-                message.author, message.content));
+                    id, message.timestamp, u.username, message.timestamp, u.color, 
+                    message.author, message.content));
+            }
         } 
     } 
 
@@ -705,7 +712,45 @@ pub async fn websocket(
                                     }
                                 },
                                 ChatRequests::LoadMoreMessages => {
-                                    todo!()
+                                    println!("Recieved LoadMoreMessages: {}", t);
+                                    let id = t.parse::<i64>().unwrap();
+                                    
+                                    let rows = sqlx::query!(
+                                        "SELECT * FROM messages WHERE id <= ? LIMIT 50",
+                                        id
+                                    )
+                                    .fetch_all(&mut *db)
+                                    .await;
+
+                                    let mut json_things = format!("{}", ChatRequests::LoadMoreMessages);
+                                    for message in rows {
+                                        let user = sqlx::query!(
+                                            "SELECT username, color FROM user WHERE id = ?",
+                                            message.id
+                                        )
+                                        .fetch_one(&mut *db)
+                                        .await;
+
+                                        let serializedMessage = json!({
+                                            "id" : message.id,
+                                            "author_id": message.author,
+                                            "timestamp": message.timestamp,
+                                            "content": message.content,
+                                            "replied_to": message.replied_to,
+                                            "author_name": "(deleted)".to_string(),
+                                            "author_color": 0xFFFFFF
+                                        });
+
+                                        if let Ok(u) = user {
+                                            serializedMessage.author_name = u.username;
+                                            serializedMessage.author_color = u.color as u32;
+                                        } 
+
+
+                                        json_things.push_str(&serializedMessage.to_string());
+                                    } 
+
+                                    let _ = tx.send(json_things);
                                 },
                                 _ => continue
                             }

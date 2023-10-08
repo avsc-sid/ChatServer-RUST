@@ -172,7 +172,7 @@ window.onscroll = function() {
 			return;
 		} 
 
-		socket.send(Messages.LOAD_MORE_MESSAGES + messages.children[1].id);
+		socket.send(Messages.LOAD_MORE_MESSAGES + messages.children[1].id - 1);
     }
 
 	// if page is just not scrolled to bottom
