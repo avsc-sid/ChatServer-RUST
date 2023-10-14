@@ -16,7 +16,7 @@ use crate::{error::Error, structs::*, utils::*, *};
 #[catch(500)]
 pub async fn internal_error() -> &'static str {
     "we had a skill issue"
-} 
+}
 
 #[post("/auth", data = "<auth>")]
 pub async fn auth(
@@ -165,11 +165,7 @@ pub async fn auth(
 
 // admin endpoint to modify user table
 #[post("/admin", data = "<data>")]
-pub async fn admin(
-    mut db: Connection<Chat>,
-    jar: &CookieJar<'_>,
-    mut data: String,
-) -> JsonResult {
+pub async fn admin(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut data: String) -> JsonResult {
     if !is_admin!(db, jar) && data.len() <= 1 {
         return Err(Error::NotFound);
     }
@@ -193,34 +189,25 @@ pub async fn admin(
 
                     if let Some(v) = value.get("username") {
                         if let Some(s) = v.as_str() {
-                            sqlx::query!(
-                                "UPDATE user SET username = ? WHERE id = ?",
-                                s, user_id
-                            )
-                            .execute(&mut *db)
-                            .await?;
+                            sqlx::query!("UPDATE user SET username = ? WHERE id = ?", s, user_id)
+                                .execute(&mut *db)
+                                .await?;
                         }
                     }
 
                     if let Some(v) = value.get("color") {
                         if let Some(s) = v.as_i64() {
-                            sqlx::query!(
-                                "UPDATE user SET color = ? WHERE id = ?",
-                                s, user_id
-                            )
-                            .execute(&mut *db)
-                            .await?;
+                            sqlx::query!("UPDATE user SET color = ? WHERE id = ?", s, user_id)
+                                .execute(&mut *db)
+                                .await?;
                         }
                     }
 
                     if let Some(v) = value.get("status") {
                         if let Some(s) = v.as_i64() {
-                            sqlx::query!(
-                                "UPDATE user SET status = ? WHERE id = ?",
-                                s, user_id
-                            )
-                            .execute(&mut *db)
-                            .await?;
+                            sqlx::query!("UPDATE user SET status = ? WHERE id = ?", s, user_id)
+                                .execute(&mut *db)
+                                .await?;
                         }
                     }
 
@@ -228,7 +215,8 @@ pub async fn admin(
                         if let Some(s) = v.as_str() {
                             sqlx::query!(
                                 "UPDATE user SET description = ? WHERE id = ?",
-                                s, user_id
+                                s,
+                                user_id
                             )
                             .execute(&mut *db)
                             .await?;
@@ -240,7 +228,9 @@ pub async fn admin(
                             if let Some(salt) = v.as_str() {
                                 sqlx::query!(
                                     "UPDATE user SET password = ?, salt = ? WHERE id = ?",
-                                    hashed_pswd, salt, user_id
+                                    hashed_pswd,
+                                    salt,
+                                    user_id
                                 )
                                 .execute(&mut *db)
                                 .await?;
@@ -322,7 +312,8 @@ pub async fn members_page(
     }
 
     // start generating html
-    let mut html = String::from(r#"
+    let mut html = String::from(
+        r#"
 <!DOCTYPE html>
 <html>
     <head>
@@ -330,45 +321,46 @@ pub async fn members_page(
     </head>
     <body>
         <h1>Members</h1>
-    "#);
-    
+    "#,
+    );
 
-    let rows = sqlx::query!(
-        "SELECT username, color, status, id FROM user ORDER BY ABS(status)"
-    )
-    .fetch_all(&mut *db)
-    .await?;
+    let rows = sqlx::query!("SELECT username, color, status, id FROM user ORDER BY ABS(status)")
+        .fetch_all(&mut *db)
+        .await?;
 
     // the status thats currently being printed
     let mut current_status = UserStatus::Leader;
-    html.push_str(&format!(r#"<h2>{}</h2>"#,
+    html.push_str(&format!(
+        r#"<h2>{}</h2>"#,
         UserStatus::from_int_unchecked(current_status as u8)
     ));
 
     for user in rows {
         // because the database contains negative numbers for admin
-        let status = UserStatus::from_int_unchecked(user.status.unsigned_abs() as u8); 
+        let status = UserStatus::from_int_unchecked(user.status.unsigned_abs() as u8);
 
         if status as u8 > current_status as u8 {
             current_status = status;
-            html.push_str(&format!(r#"<h2>{}</h2>"#,
-                    status
-            ));
-        } 
+            html.push_str(&format!(r#"<h2>{}</h2>"#, status));
+        }
 
         if let Some(id) = user.id {
             html.push_str(&format!(
                 r#"<a href="members/{:?}" style="color: #{:x}; background-color: #{:x}">{}"#,
                 id,
                 user.color,
-                if is_too_light!(user.color) { 0xFFFFFF } else { 0x24273a },
+                if is_too_light!(user.color) {
+                    0xFFFFFF
+                } else {
+                    0x24273a
+                },
                 user.username
             ));
         }
 
         if user.status <= 0 {
             html.push_str(" [ADMIN]");
-        } 
+        }
 
         html.push_str("</a><br>");
     }
@@ -565,7 +557,8 @@ pub async fn send_chat(
         ))));
     }
 
-    let mut html = String::from(r#"
+    let mut html = String::from(
+        r#"
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -577,9 +570,8 @@ pub async fn send_chat(
 <body>
         <ul id="messages">
                 <div id="messageContainer">
-    "#
+    "#,
     );
-
 
     let rows = sqlx::query!(
         "SELECT * FROM (SELECT  * FROM messages ORDER BY timestamp DESC LIMIT 50) T ORDER BY timestamp"
@@ -597,16 +589,23 @@ pub async fn send_chat(
 
         if let Ok(u) = user {
             if let Some(id) = message.id {
-                html.push_str(&format!(r#"
+                html.push_str(&format!(
+                    r#"
 <li id="{0:?}">
     <button class="timestamp" onclick="attemptReply({1}, '{2}')">{3}</button>
     <span class="author" style="color: #{4:x}" data="{5}">{2}</span>: {6}
-</li>"#, 
-                    id, message.timestamp, u.username, message.timestamp, u.color, 
-                    message.author, message.content));
+</li>"#,
+                    id,
+                    message.timestamp,
+                    u.username,
+                    message.timestamp,
+                    u.color,
+                    message.author,
+                    message.content
+                ));
             }
-        } 
-    } 
+        }
+    }
 
     html.push_str(r#"
     </div>
@@ -632,7 +631,7 @@ pub async fn websocket(
     ws: ws::WebSocket,
     mut db: Connection<Chat>,
     jar: &CookieJar<'_>,
-    queue: &State<Arc<Sender<Message>>>,
+    queue: &State<Arc<Sender<ChatRequestsWithType>>>,
     mut end: Shutdown,
 ) -> Result<ws::Stream!['static], Error> {
     // checking if user is authenticated
@@ -705,24 +704,24 @@ pub async fn websocket(
 
                                             if let Ok(user) = q {
                                                 m.id = user.id as u32;
-                                            } 
+                                            }
 
-                                            let _ = tx.send(m);
+                                            let _ = tx.send(ChatRequestsWithType::RelayedMessage(m));
                                         }
                                     }
                                 },
                                 ChatRequests::LoadMoreMessages => {
                                     println!("Recieved LoadMoreMessages: {}", t);
                                     let id = t.parse::<i64>().unwrap();
-                                    
+
                                     let rows = sqlx::query!(
                                         "SELECT * FROM messages WHERE id <= ? LIMIT 50",
                                         id
                                     )
                                     .fetch_all(&mut *db)
-                                    .await;
+                                    .await.unwrap_or(Vec::new());
 
-                                    let mut json_things = format!("{}", ChatRequests::LoadMoreMessages);
+                                    let mut messages: Vec<Message> = Vec::new();
                                     for message in rows {
                                         let user = sqlx::query!(
                                             "SELECT username, color FROM user WHERE id = ?",
@@ -731,26 +730,26 @@ pub async fn websocket(
                                         .fetch_one(&mut *db)
                                         .await;
 
-                                        let serializedMessage = json!({
-                                            "id" : message.id,
-                                            "author_id": message.author,
-                                            "timestamp": message.timestamp,
-                                            "content": message.content,
-                                            "replied_to": message.replied_to,
-                                            "author_name": "(deleted)".to_string(),
-                                            "author_color": 0xFFFFFF
-                                        });
+                                        let mut serialized_message = Message {
+                                            id: message.id as u32,
+                                            author_id: message.author as u32,
+                                            timestamp: message.timestamp,
+                                            content: message.content,
+                                            replied_to: message.replied_to.map(|id| id as u32),
+                                            author_name: "(deleted)".to_string(),
+                                            author_color: 0xFFFFFF,
+                                        };
 
                                         if let Ok(u) = user {
-                                            serializedMessage.author_name = u.username;
-                                            serializedMessage.author_color = u.color as u32;
-                                        } 
+                                            serialized_message.author_name = u.username;
+                                            serialized_message.author_color = u.color as u32;
+                                        }
 
 
-                                        json_things.push_str(&serializedMessage.to_string());
-                                    } 
+                                        messages.push(serialized_message);
+                                    }
 
-                                    let _ = tx.send(json_things);
+                                    let _ = tx.send(ChatRequestsWithType::LoadMoreMessages(messages));
                                 },
                                 _ => continue
                             }
@@ -763,13 +762,19 @@ pub async fn websocket(
 
                     // sending messages to each receiver (client)
                     msg = rx.recv() => match msg {
-                        Ok(msg) => {
+                        Ok(ChatRequestsWithType::RelayedMessage(msg)) => {
                             // convert the json to string and send & handle errors
                             yield match serde_json::to_string(&msg) {
                                 Ok(s) => format!("{}{}", ChatRequests::RelayedMessage as u8, s).into(),
                                 Err(_) => break,
                             };
                         },
+                        Ok(ChatRequestsWithType::LoadMoreMessages(msgs)) => {
+                            yield match serde_json::to_string(&msgs) {
+                                Ok(s) => format!("{}{}", ChatRequests::LoadMoreMessages as u8, s).into(),
+                                Err(_) => break,
+                            }
+                        }
                         Err(RecvError::Closed) => break,
                         Err(RecvError::Lagged(_)) => continue,
                     },

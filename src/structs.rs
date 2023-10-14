@@ -16,6 +16,12 @@ create_enums! {
     UserStatus: [0 => Leader, 1 => Deputy, 2 => Healer, 3 => Mediator, 4 => SeniorWarrior, 5 => Warrior, 6 => Apprentice, 7 => Kit]
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum ChatRequestsWithType {
+    RelayedMessage(Message),
+    LoadMoreMessages(Vec<Message>),
+}
+
 #[derive(Database)]
 #[database("main")]
 pub struct Chat(sqlx::SqlitePool);

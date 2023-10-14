@@ -36,7 +36,7 @@ async fn main() -> Result<(), RocketError> {
     rocket::build()
         .attach(Chat::init())
         .manage(Arc::new(
-            broadcast::channel::<Message>(config.chat_channel_capacity).0,
+            broadcast::channel::<ChatRequestsWithType>(config.chat_channel_capacity).0,
         ))
         .manage(config)
         .mount(
