@@ -605,13 +605,12 @@ pub async fn send_chat(
                 html.push_str(&format!(
                     r#"
 <li id="{0:?}">
-    <button class="timestamp" onclick="attemptReply({1}, '{2}')">{3}</button>
-    <span class="author" style="color: #{4:x}" data="{5}">{2}</span>: {6}
+    <button class="timestamp" onclick="attemptReply({0}, '{2}')">{1}</button>
+    <span class="author" style="color: #{3:x}" data="{4}">{2}</span>: {5}
 </li>"#,
                     id,
                     message.timestamp,
                     u.username,
-                    message.timestamp,
                     u.color,
                     message.author,
                     message.content

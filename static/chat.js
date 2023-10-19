@@ -68,13 +68,18 @@ function messageToHTML(message) {
 
     // Date class interprets the timestamp as milliseconds
     messageElement.innerHTML = `
-<button class="timestamp" onclick="attemptReply(${message["id"]}, '${message["authorName"]}')">
+<button class="timestamp" onclick="attemptReply(${messageElement.id}, '${message["authorName"]}')">
 ${new Date(message["timestamp"] * 1000).toLocaleTimeString()}
 </button> 
 <span class="author" style="color: ${toColor(message["authorColor"])}" data="${message["authorId"]}">
 ${message["authorName"]}
-</span>: 
-${message["content"]}`;
+</span>: `
+
+	if (message["repliedTo"]) {
+		messageElement.innerHTML += `<i>replied to ${message["repliedTo"]}</i> `;
+	} 
+
+	messageElement.innerHTML += `${message["content"]}`;
 
     return messageElement;
 }
@@ -181,6 +186,7 @@ send.addEventListener("click", () => {
             alert("Connection not ready.");
             return;
         }
+
         socket.send(Messages.RELAY_MESSAGE + JSON.stringify({
             content: messageInput.value,
             repliedTo: replyTo
