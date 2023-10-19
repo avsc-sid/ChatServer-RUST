@@ -14,15 +14,13 @@ this is the full stack code for skychat, codename `collo`
 2. e2e encryption
 3. invite only
 4. better noscript/outdated js support
-5. better html sanitizer
 6. remove bcrypt.js to fully be in public domain (wasm, maybe)
-7. better error pages
 
 ## Bugs
 1. sanitize html
 2. " in member name
 3. futex bug
-4. lots of loadmoremessages
+4. loadmoremessages doesn't do date thingy
 
 ## Install
 This has been configured to work pretty well even if it is hosted on a relative path, but just `cargo run -r` will get the job done. This is used with nginx.

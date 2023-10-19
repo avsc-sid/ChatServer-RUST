@@ -1,10 +1,11 @@
 use rocket::{
     fs::NamedFile,
     futures::StreamExt,
-    http::{Cookie, CookieJar, SameSite},
+    http::{Cookie, CookieJar, SameSite, Accept},
     response::{content::RawHtml, Redirect},
     serde::json::Value,
     time::{Duration, OffsetDateTime},
+    Request,
     Either,
 };
 use rocket_db_pools::Connection;
@@ -14,8 +15,20 @@ use ws::Message::*;
 use crate::{error::Error, structs::*, utils::*, *};
 
 #[catch(500)]
-pub async fn internal_error() -> &'static str {
-    "we had a skill issue"
+pub async fn internal_error() -> RawHtml<&'static str> {
+    RawHtml("<h1>you found a bug!</h1><p>please report any relevant information to
+            <a href=\"mailto:spikey@rslp.org\">spikey@rslp.org</a></p>")
+}
+
+#[catch(404)]
+pub async fn not_found(req: &Request<'_>) -> Either<RawHtml<&'static str>, Value> {
+    if req.accept() == Some(&Accept::JSON) {
+        Either::Right(json!({
+            "response": "404"
+        }))
+    } else {
+        Either::Left(RawHtml("<h1>not found</h1><p>go <a href=\"/\">home?</a></p>"))
+    } 
 }
 
 #[post("/auth", data = "<auth>")]

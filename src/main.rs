@@ -55,7 +55,7 @@ async fn main() -> Result<(), RocketError> {
             ],
         )
         .mount("/", FileServer::from(static_path))
-        .register("/", catchers![internal_error])
+        .register("/", catchers![internal_error, not_found])
         .ignite()
         .await?
         .launch()
