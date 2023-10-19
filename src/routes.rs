@@ -715,7 +715,7 @@ pub async fn websocket(
                                     let id = t.parse::<i64>().unwrap();
 
                                     let rows = sqlx::query!(
-                                        "SELECT * FROM messages WHERE id <= ? LIMIT 50",
+                                        "SELECT * FROM messages WHERE id <= ? ORDER BY id DESC LIMIT 50",
                                         id
                                     )
                                     .fetch_all(&mut *db)
@@ -725,7 +725,7 @@ pub async fn websocket(
                                     for message in rows {
                                         let user = sqlx::query!(
                                             "SELECT username, color FROM user WHERE id = ?",
-                                            message.id
+                                            message.author
                                         )
                                         .fetch_one(&mut *db)
                                         .await;
