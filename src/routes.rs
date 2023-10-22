@@ -455,18 +455,16 @@ pub async fn admin_page(
     <head>
         <title>Administrative Console</title>
         <script src="bcrypt.min.js"></script>
-        <script src="admin.js"></script>
     </head>
     <body>
-        <p><b>Warning:</b>Passing incorrect values can corrupt the database.</p>
         <noscript><p>Enter the <b>hashed password</b>into the password fields as JS is disabled.</p></noscript>
         <table id="userTable">
             <tr>
                 <th>Delete?</th>
                 <th>Username</th>
-                <th>Color</th>
+                <th>Color Hex</th>
                 <th>Password</th>
-                <noscript><th>Salt</th></noscript>
+                <th>Salt</th>
                 <th>Status</th>
                 <th>Description</th>
             </tr>
@@ -480,17 +478,20 @@ pub async fn admin_page(
 
     for user in rows {
         html.push_str(&format!(
-            r#"
+            r##"
 <tr>
     <td><button id="{0}" onclick="deleteUser({0})">Delete</button></td>
     <td><input placeholder="{1}"></input></td>
-    <td><input placeholder="{2}"></input></td>
+    <td><input placeholder="{2:x}" type="color" value="#{2:x}"></input></td>
     <td><input placeholder="password" type="password"></input></td>
-    <noscript><td><input placeholder="salt"></input></td></noscript>
+    <td><input placeholder="salt"></input></td>
     <td><input placeholder="{3}"></input></td>
-    <td><input placeholder="{4}" size="40"></input></td>
+    <td>
+        <input placeholder="{4}" value="{4}" size="40"></input>
+        <button onclick="clearDescription({0})">Clear?</button>
+    </td>
 </tr>
-            "#,
+            "##,
             user.id, user.username, user.color, user.status, user.description
         ));
     }
@@ -498,11 +499,11 @@ pub async fn admin_page(
     // add one extra row in case admin wants to make new user
     // browser thinks color and password is for logging in, so turn autocomplete off there
     html.push_str(
-        r#"
+        r##"
 <tr>
     <td><button onclick="createUser()">Create</button></td>
     <td><input placeholder="name" id="name"></input></td>
-    <td><input placeholder="color" id="color" name="color" autocomplete="off"></input></td>
+    <td><input placeholder="color" id="color" name="color" autocomplete="off" type="color" value="#ffffff"></input></td>
     <td><input placeholder="password" id="password" type="password" name="password" autocomplete="off"></input></td>
     <noscript><td><input placeholder="salt"></input></td></noscript>
     <td><input placeholder="status" id="status"></input></td>
@@ -513,8 +514,9 @@ pub async fn admin_page(
 
 </table>
 </body>
+<script src="admin.js"></script>
 </html>
-    "#,
+    "##,
     );
 
     Ok(Either::Right(RawHtml(html)))
@@ -723,7 +725,6 @@ pub async fn websocket(
                                     }
                                 },
                                 ChatRequests::LoadMoreMessages => {
-                                    println!("Recieved LoadMoreMessages: {}", t);
                                     let id = t.parse::<i64>().unwrap();
 
                                     let rows = sqlx::query!(
@@ -769,7 +770,7 @@ pub async fn websocket(
                             _ => continue,
 
                         },
-                        _ => continue
+                        _ => continue 
                     },
 
                     // sending messages to each receiver (client)

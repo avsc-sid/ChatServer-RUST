@@ -10,6 +10,7 @@ ident = "SkyClan"
 [release]
 address = "0.0.0.0"
 port = 8888
+cli_colors = false
 log_level = "critical"
 max_blocking = 96
 ident = "SkyClan"

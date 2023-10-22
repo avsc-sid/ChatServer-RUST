@@ -51,7 +51,7 @@ async fn main() -> Result<(), RocketError> {
                 members_page,
                 register_page,
                 send_chat,
-                websocket
+                websocket,
             ],
         )
         .mount("/", FileServer::from(static_path))

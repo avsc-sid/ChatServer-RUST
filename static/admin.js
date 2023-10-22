@@ -3,8 +3,9 @@ const Table = {
 	USERNAME : 1,
 	COLOR : 2,
 	PASSWORD : 3,
-	STATUS : 4,
-	DESCRIPTION : 5
+	SALT : 4,
+	STATUS : 5,
+	DESCRIPTION : 6
 } 
 
 const Request = {
@@ -16,9 +17,14 @@ const Request = {
 const HASH_ITERATIONS = 10;
 
 var bcrypt = dcodeIO.bcrypt;
+let userTable = document.getElementById("userTable");
+
+// hide the salt column using js cuz noscript is weird
+for (var i = 0; i < userTable.rows.length - 1; i++) {
+	userTable.rows[i].children[4].hidden = true;
+} 
 
 async function update() {
-	let userTable = document.getElementById("userTable");
 	let editedAnything = false;
 	let data = {}; // store the json here before pushing to server
 
@@ -36,9 +42,12 @@ async function update() {
 			user["username"] = value;
 		} 
 
-		if ((value  = userTable.rows[i].cells[Table.COLOR].firstChild.value) != "" && !isNaN(value)) {
-			editedAnything = true;
-			user["color"] = parseInt(value);
+		if ((value  = userTable.rows[i].cells[Table.COLOR].firstChild.value) != "") {
+			value = value.charAt(0) == '#' ? value.substring(1) : value;
+			if (value != userTable.rows[i].cells[Table.COLOR].firstChild.placeholder) {
+				editedAnything = true;
+				user["color"] = parseInt("0x" + value);
+			} 
 		} 
 
 		if ((value  = userTable.rows[i].cells[Table.PASSWORD].firstChild.value) != "") { editedAnything = true; // since this is the password, we need to take some extra care and do some hashing.
@@ -99,3 +108,11 @@ async function createUser() {
 	})}` });
 	location.reload();
 }
+
+function clearDescription(id) {
+	for (var i = 1; i < userTable.rows.length - 1; i++) {
+		if (userTable.rows[i].children[DELETE_BUTTON].firstChild.id == id) {
+			userTable.rows[i].children[DESCRIPTION].firstChild.value = "";
+		} 
+	} 
+} 
