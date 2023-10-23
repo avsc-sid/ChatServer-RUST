@@ -357,19 +357,17 @@ pub async fn members_page(
             html.push_str(&format!(r#"<h2>{}</h2>"#, status));
         }
 
-        //if let Some(id) = user.id {
-            html.push_str(&format!(
-                r#"<a href="members/{:?}" style="color: #{:x}; background-color: #{:x}">{}"#,
-                user.id,
-                user.color,
-                if is_too_light!(user.color) {
-                    0xFFFFFF
-                } else {
-                    0x24273a
-                },
-                user.username
-            ));
-        //}
+        html.push_str(&format!(
+            r#"<a href="members/{:?}" style="color: #{:x}; background-color: #{:x}">{}"#,
+            user.id,
+            user.color,
+            if is_too_light!(user.color) {
+                0xFFFFFF
+            } else {
+                0x24273a
+            },
+            user.username
+        ));
 
         if user.status <= 0 {
             html.push_str(" [ADMIN]");
@@ -589,7 +587,9 @@ pub async fn send_chat(
     );
 
     let rows = sqlx::query!(
-        "SELECT * FROM (SELECT  * FROM messages ORDER BY timestamp DESC LIMIT 50) T ORDER BY timestamp"
+        r#"SELECT id as "id!", timestamp, author, content FROM 
+            (SELECT  * FROM messages ORDER BY timestamp DESC LIMIT 50) 
+        T ORDER BY timestamp"#
     )
     .fetch_all(&mut *db)
     .await?;
@@ -603,21 +603,19 @@ pub async fn send_chat(
         .await;
 
         if let Ok(u) = user {
-            //if let Some(id) = message.id {
-                html.push_str(&format!(
-                    r#"
+            html.push_str(&format!(
+                r#"
 <li id="{0:?}">
     <button class="timestamp" onclick="attemptReply({0}, '{2}')">{1}</button>
     <span class="author" style="color: #{3:x}" data="{4}">{2}</span>: {5}
 </li>"#,
-                    message.id,
-                    message.timestamp,
-                    u.username,
-                    u.color,
-                    message.author,
-                    message.content
-                ));
-            //}
+                message.id,
+                message.timestamp,
+                u.username,
+                u.color,
+                message.author,
+                message.content
+            ));
         }
     }
 
