@@ -357,10 +357,10 @@ pub async fn members_page(
             html.push_str(&format!(r#"<h2>{}</h2>"#, status));
         }
 
-        if let Some(id) = user.id {
+        //if let Some(id) = user.id {
             html.push_str(&format!(
                 r#"<a href="members/{:?}" style="color: #{:x}; background-color: #{:x}">{}"#,
-                id,
+                user.id,
                 user.color,
                 if is_too_light!(user.color) {
                     0xFFFFFF
@@ -369,7 +369,7 @@ pub async fn members_page(
                 },
                 user.username
             ));
-        }
+        //}
 
         if user.status <= 0 {
             html.push_str(" [ADMIN]");
