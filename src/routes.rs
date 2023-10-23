@@ -603,21 +603,21 @@ pub async fn send_chat(
         .await;
 
         if let Ok(u) = user {
-            if let Some(id) = message.id {
+            //if let Some(id) = message.id {
                 html.push_str(&format!(
                     r#"
 <li id="{0:?}">
     <button class="timestamp" onclick="attemptReply({0}, '{2}')">{1}</button>
     <span class="author" style="color: #{3:x}" data="{4}">{2}</span>: {5}
 </li>"#,
-                    id,
+                    message.id,
                     message.timestamp,
                     u.username,
                     u.color,
                     message.author,
                     message.content
                 ));
-            }
+            //}
         }
     }
 
