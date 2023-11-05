@@ -1,7 +1,7 @@
 use rocket::{
     fs::NamedFile,
     futures::StreamExt,
-    http::{Cookie, CookieJar, SameSite, Accept},
+    http::{Cookie, CookieJar, SameSite, Accept, Status},
     response::{content::RawHtml, Redirect},
     serde::json::Value,
     time::{Duration, OffsetDateTime},
@@ -31,6 +31,18 @@ pub async fn not_found(req: &Request<'_>) -> Either<RawHtml<&'static str>, Value
     } 
 }
 
+// this page isn't meant for websites to access.. auth.html will be replaced by logout.html if you
+// are logged in.
+#[get("/logout.html")]
+pub async fn logout_page() -> Status {
+    Status::NotFound
+}
+
+#[get("/partial/<_file>")]
+pub async fn partial_file(_file: &str) -> Status {
+    Status::NotFound
+} 
+
 #[post("/auth", data = "<auth>")]
 pub async fn auth(
     mut db: Connection<Chat>,
@@ -46,17 +58,21 @@ pub async fn auth(
 
     match AuthRequests::from(data) {
         AuthRequests::RequestSalt => {
-            let values = sqlx::query!("SELECT salt FROM user WHERE username = ?;", auth) // first char has already been removed, all chars afterwards will be the username
+            let values = sqlx::query!("SELECT salt, status FROM user WHERE username = ?;", auth) // first char has already been removed, all chars afterwards will be the username
                 .fetch_optional(&mut *db)
                 .await?;
 
             if let Some(record) = values {
                 let salt = record.salt;
 
-                Ok(json!({
-                    "status": 200,
-                    "salt": salt
-                }))
+                if UserStatus::from_int_unchecked(record.status.abs() as u8) != UserStatus::None {
+                    Ok(json!({
+                        "status": 200,
+                        "salt": salt
+                    }))
+                } else {
+                    Err(Error::Auth)
+                } 
             } else {
                 Err(Error::NotFound)
             }
@@ -139,6 +155,11 @@ pub async fn auth(
                 return Err(Error::UserCreation);
             }
             let user = serde_json::from_str::<User>(auth.as_str())?;
+
+            if !user.username.chars().all(char::is_alphanumeric) {
+                return Err(Error::UserCreation);
+            } 
+
             let username = format!("{}kit", user.username);
 
             if db_exists!(username: username, db) {
@@ -176,129 +197,195 @@ pub async fn auth(
     }
 }
 
-// admin endpoint to modify user table
-#[post("/admin", data = "<data>")]
-pub async fn admin(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut data: String) -> JsonResult {
-    if !is_admin!(db, jar) && data.len() <= 1 {
-        return Err(Error::NotFound);
-    }
+// settings endpoint to modify user table
+#[post("/settings", data = "<data>")]
+pub async fn settings(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut data: String) -> JsonResult {
+    let token = db_get!(token: jar);
 
-    let request = data.remove(0);
+    if let Some(ref token_value) = token {
+        let self_admin = is_admin!(db, jar);
+        let request = data.remove(0);
 
-    match AdminRequests::from(request) {
-        AdminRequests::Update => {
-            let json_data: Value = serde_json::from_str(data.as_str())?;
+        let query = sqlx::query!("SELECT user_id AS value FROM token WHERE token = ?", token_value)
+        .fetch_one(&mut *db)
+        .await;
 
-            // we get with the id as the key and a json with the user inside
-            if let Some(json) = json_data.as_object() {
-                for (key, value) in json {
-                    let user_id: u32 = key.parse()?;
+        if let Ok(self_id) = query {
+            match AdminRequests::from(request) {
+                AdminRequests::Update => {
+                    let json_data: Value = serde_json::from_str(data.as_str())?;
 
-                    let hashed_pswd = if let Some(pswd) = value.get("password") {
-                        Sha512::digest(pswd.as_str().unwrap_or("").as_bytes()).to_vec()
-                    } else {
-                        vec![]
-                    };
+                    // we get with the id as the key and a json with the user inside
+                    if let Some(json) = json_data.as_object() {
+                        for (key, value) in json {
+                            let user_id: u32 = key.parse()?;
+                            if self_id.value as u32 == user_id || self_admin {
+                                let hashed_pswd = if let Some(pswd) = value.get("password") {
+                                    Sha512::digest(pswd.as_str().unwrap_or("").as_bytes()).to_vec()
+                                } else {
+                                    vec![]
+                                };
 
-                    if let Some(v) = value.get("username") {
-                        if let Some(s) = v.as_str() {
-                            sqlx::query!("UPDATE user SET username = ? WHERE id = ?", s, user_id)
-                                .execute(&mut *db)
-                                .await?;
+                                if let Some(v) = value.get("username") {
+                                    if let Some(s) = v.as_str() {
+                                        sqlx::query!("UPDATE user SET username = ? WHERE id = ?", s, user_id)
+                                            .execute(&mut *db)
+                                            .await?;
+                                    }
+                                }
+
+                                if let Some(v) = value.get("color") {
+                                    if let Some(s) = v.as_i64() {
+                                        sqlx::query!("UPDATE user SET color = ? WHERE id = ?", s, user_id)
+                                            .execute(&mut *db)
+                                            .await?;
+                                    }
+                                }
+
+                                if let Some(v) = value.get("status") {
+                                    if let Some(s) = v.as_i64() {
+                                        sqlx::query!("UPDATE user SET status = ? WHERE id = ?", s, user_id)
+                                            .execute(&mut *db)
+                                            .await?;
+                                    }
+                                }
+
+                                if let Some(v) = value.get("description") {
+                                    if let Some(s) = v.as_str() {
+                                        sqlx::query!(
+                                            "UPDATE user SET description = ? WHERE id = ?",
+                                            s,
+                                            user_id
+                                        )
+                                        .execute(&mut *db)
+                                        .await?;
+                                    }
+                                }
+
+                                if !hashed_pswd.is_empty() {
+                                    if let Some(v) = value.get("salt") {
+                                        if let Some(salt) = v.as_str() {
+                                            sqlx::query!(
+                                                "UPDATE user SET password = ?, salt = ? WHERE id = ?",
+                                                hashed_pswd,
+                                                salt,
+                                                user_id
+                                            )
+                                            .execute(&mut *db)
+                                            .await?;
+                                        }
+                                    }
+                                }
+                            } 
                         }
                     }
 
-                    if let Some(v) = value.get("color") {
-                        if let Some(s) = v.as_i64() {
-                            sqlx::query!("UPDATE user SET color = ? WHERE id = ?", s, user_id)
-                                .execute(&mut *db)
-                                .await?;
-                        }
-                    }
-
-                    if let Some(v) = value.get("status") {
-                        if let Some(s) = v.as_i64() {
-                            sqlx::query!("UPDATE user SET status = ? WHERE id = ?", s, user_id)
-                                .execute(&mut *db)
-                                .await?;
-                        }
-                    }
-
-                    if let Some(v) = value.get("description") {
-                        if let Some(s) = v.as_str() {
-                            sqlx::query!(
-                                "UPDATE user SET description = ? WHERE id = ?",
-                                s,
-                                user_id
-                            )
-                            .execute(&mut *db)
-                            .await?;
-                        }
-                    }
-
-                    if !hashed_pswd.is_empty() {
-                        if let Some(v) = value.get("salt") {
-                            if let Some(salt) = v.as_str() {
-                                sqlx::query!(
-                                    "UPDATE user SET password = ?, salt = ? WHERE id = ?",
-                                    hashed_pswd,
-                                    salt,
-                                    user_id
-                                )
-                                .execute(&mut *db)
-                                .await?;
-                            }
-                        }
-                    }
+                    Err(Error::NotFound)
                 }
-                return Ok(json!({
-                    "status": 200
-                }));
-            }
+                AdminRequests::Create => {
+                    let user = serde_json::from_str::<User>(data.as_str())?;
 
+                    if !is_admin!(db, jar) {
+                        return Err(Error::UserCreation);
+                    }
+
+                    let hashed_password = Sha512::digest(user.password.as_bytes()).to_vec();
+
+                    sqlx::query!(
+                        "INSERT INTO user (username, color, password, salt, status, description) VALUES (?, ?, ?, ?, ?, ?)",
+                        user.username,
+                        user.color,
+                        hashed_password,
+                        user.salt,
+                        user.status,
+                        user.description
+                    )
+                    .execute(&mut *db)
+                    .await?;
+                    Ok(json!({
+                        "status": 200
+                    }))
+                }
+                AdminRequests::Delete => {
+                    let id: u32 = data.parse().unwrap(); // user id
+                    if let Some(token_value) = db_get!(id: token, db) {
+                        if is_admin!(db, jar) || token_value as u32 == id {
+                            sqlx::query!("DELETE FROM user WHERE id = ?", id)
+                                .execute(&mut *db)
+                                .await?;
+
+                            sqlx::query!("DELETE FROM token WHERE user_id = ?", id)
+                                .execute(&mut *db)
+                                .await?;
+
+                            Ok(json!({
+                                "status": 200
+                            }))
+                        } else {
+                            Err(Error::Auth)
+                        } 
+                    } else {
+                        Err(Error::Auth)
+                    } 
+                }
+                AdminRequests::None => Err(Error::NotFound),
+            }
+        } else {
             Err(Error::NotFound)
-        }
-        AdminRequests::Create => {
-            let user = serde_json::from_str::<User>(data.as_str())?;
-
-            if db_exists!(username: user.username, db) {
-                return Err(Error::UserCreation);
-            }
-
-            let hashed_password = Sha512::digest(user.password.as_bytes()).to_vec();
-
-            sqlx::query!(
-                "INSERT INTO user (username, color, password, salt, status, description) VALUES (?, ?, ?, ?, ?, ?)",
-                user.username,
-                user.color,
-                hashed_password,
-                user.salt,
-                user.status,
-                user.description
-            )
-            .execute(&mut *db)
-            .await?;
-            Ok(json!({
-                "status": 200
-            }))
-        }
-        AdminRequests::Delete => {
-            let id: u32 = data.parse().unwrap(); // user id
-            sqlx::query!("DELETE FROM user WHERE id = ?", id)
-                .execute(&mut *db)
-                .await?;
-
-            sqlx::query!("DELETE FROM token WHERE user_id = ?", id)
-                .execute(&mut *db)
-                .await?;
-
-            Ok(json!({
-                "status": 200
-            }))
-        }
-        AdminRequests::None => Err(Error::NotFound),
-    }
+        } 
+    } else {
+        Err(Error::NotFound)
+    } 
 }
+
+// partial file
+#[get("/")]
+pub async fn index_page(
+    mut db: Connection<Chat>,
+    config: &State<Config>,
+    jar: &CookieJar<'_>,
+) -> Result<Either<RawHtml<String>, Status>, Error> {
+    let top_contents = String::from_utf8(
+        read(&format!("{}/partial/index.html.top", config.static_path)).await?);
+
+    if let Ok(mut html) = top_contents {
+        if let Some(token_value) = db_get!(token: jar) {
+            html.push_str(&format!(r#"
+	<a href="settings.html">settings</a> |
+	<a href="{}">git</a>
+                "#, 
+                config.git_url,
+             ));
+
+            if let Some(name) = db_get!(name: token_value, db) {
+                html.push_str(&format!(r#"
+    <h3>Welcome back, {}</h3>
+                    "#, 
+                    name,
+                 ));
+            } 
+        } else {
+            html.push_str(&format!(r#"
+	<a href="auth.html">login</a> | 
+	<a href="register.html">register</a> |
+	<a href="settings.html">settings</a> |
+	<a href="{}">git</a>
+                "#, 
+                config.git_url,
+            ));
+        } 
+
+        if let Ok(bottom_html) = String::from_utf8(
+                read(&format!("{}/partial/index.html.bottom", config.static_path)).await?) {
+            html.push_str(&bottom_html);
+            Ok(Either::Left(RawHtml(html)))
+        } else {
+            Ok(Either::Right(Status::InternalServerError))
+        } 
+    } else {
+        Ok(Either::Right(Status::InternalServerError))
+    } 
+} 
 
 // dynamically generated HTML to list and hyperlink all members
 #[get("/members.html")]
@@ -306,79 +393,75 @@ pub async fn members_page(
     mut db: Connection<Chat>,
     jar: &CookieJar<'_>,
 ) -> Result<Either<Redirect, RawHtml<String>>, Error> {
-    // first authorize
-    let token = jar.get_private("token");
-
-    if token.is_none() {
-        return Ok(Either::Left(Redirect::to(uri!(
-            "/auth.html?redirectTo=members.html"
-        ))));
-    }
-
-    let token = token.unwrap();
-    let token_value = token.value();
-
-    if !db_exists!(token: token_value, db) {
-        return Ok(Either::Left(Redirect::to(uri!(
-            "/auth.html?redirectTo=members.html"
-        ))));
-    }
-
-    // start generating html
-    let mut html = String::from(
-        r#"
-<!DOCTYPE html>
-<html>
-    <head>
-        <title>Members</title>
-    </head>
-    <body>
-        <h1>Members</h1>
-    "#,
-    );
-
-    let rows = sqlx::query!("SELECT username, color, status, id FROM user ORDER BY ABS(status)")
-        .fetch_all(&mut *db)
-        .await?;
-
-    // the status thats currently being printed
-    let mut current_status = UserStatus::Leader;
-    html.push_str(&format!(
-        r#"<h2>{}</h2>"#,
-        UserStatus::from_int_unchecked(current_status as u8)
-    ));
-
-    for user in rows {
-        // because the database contains negative numbers for admin
-        let status = UserStatus::from_int_unchecked(user.status.unsigned_abs() as u8);
-
-        if status as u8 > current_status as u8 {
-            current_status = status;
-            html.push_str(&format!(r#"<h2>{}</h2>"#, status));
+    let token = db_get!(token: jar);
+    
+    if let Some(token_value) = token {
+        if !db_exists!(token: token_value, db) {
+            return Ok(Either::Left(Redirect::to(uri!(
+                "/auth.html?redirectTo=members.html"
+            ))));
         }
 
+        // start generating html
+        let mut html = String::from(
+            r#"
+    <!DOCTYPE html>
+    <html>
+        <head>
+            <title>Members</title>
+        </head>
+        <body>
+            <h1>Members</h1>
+        "#,
+        );
+
+        let rows = sqlx::query!(r#"SELECT username, color, status, id as "id!" FROM user ORDER BY ABS(status)"#)
+            .fetch_all(&mut *db)
+            .await?;
+
+        // the status thats currently being printed
+        let mut current_status = UserStatus::Leader;
         html.push_str(&format!(
-            r#"<a href="members/{:?}" style="color: #{:x}; background-color: #{:x}">{}"#,
-            user.id,
-            user.color,
-            if is_too_light!(user.color) {
-                0xFFFFFF
-            } else {
-                0x24273a
-            },
-            user.username
+            r#"<h2>{}</h2>"#,
+            UserStatus::from_int_unchecked(current_status as u8)
         ));
 
-        if user.status <= 0 {
-            html.push_str(" [ADMIN]");
+        for user in rows {
+            // because the database contains negative numbers for admin
+            let status = UserStatus::from_int_unchecked(user.status.unsigned_abs() as u8);
+
+            if status as u8 > current_status as u8 {
+                current_status = status;
+                html.push_str(&format!(r#"<h2>{}</h2>"#, status));
+            }
+
+            html.push_str(&format!(
+                r#"<a href="members/{:?}" style="color: #{:x}; background-color: #{:x}">{}"#,
+                user.id,
+                user.color,
+                if is_too_light!(user.color) {
+                    0xFFFFFF
+                } else {
+                    0x24273a
+                },
+                user.username
+            ));
+
+            if user.status <= 0 {
+                html.push_str(" [ADMIN]");
+            }
+
+            html.push_str("</a><br>");
         }
 
-        html.push_str("</a><br>");
-    }
+        html.push_str("</body></html>");
 
-    html.push_str("</body></html>");
-
-    Ok(Either::Right(RawHtml(html)))
+        Ok(Either::Right(RawHtml(html)))
+    } else {
+        Ok(Either::Left(Redirect::to(uri!(
+            "/auth.html?redirectTo=members.html"
+        ))))
+    } 
 }
 
 // basically, render the description as HTML
@@ -388,144 +471,220 @@ pub async fn each_members_page(
     jar: &CookieJar<'_>,
     id: u32,
 ) -> Result<Either<Redirect, RawHtml<String>>, Error> {
-    // first authorize
-    let token = jar.get_private("token");
+    let token = db_get!(token: jar);
 
-    if token.is_none() {
-        return Ok(Either::Left(Redirect::to(format!(
-            "/auth.html?redirectTo=members/{}",
-            id
-        ))));
-    }
+    if let Some(token_value) = token {
+        if !db_exists!(token: token_value, db) {
+            return Ok(Either::Left(Redirect::to(format!(
+                "/auth.html?redirectTo=members/{}",
+                id
+            ))));
+        }
 
-    let token = token.unwrap();
-    let token_value = token.value();
+        // start rendering html
+        let user = sqlx::query!("SELECT username, description FROM user WHERE id = ?", id)
+            .fetch_one(&mut *db)
+            .await;
 
-    if !db_exists!(token: token_value, db) {
-        return Ok(Either::Left(Redirect::to(format!(
-            "/auth.html?redirectTo=members/{}",
-            id
-        ))));
-    }
-
-    // start rendering html
-    let user = sqlx::query!("SELECT username, description FROM user WHERE id = ?", id)
-        .fetch_one(&mut *db)
-        .await;
-
-    if let Ok(u) = user {
-        Ok(Either::Right(RawHtml(format!(
-            r#"
-<!DOCTYPE html>
-<html>
-    <head>
-        <title>{}</title>
-    </head>
-    <body>
-        {}
-    </body>
-</html>
-                                 "#,
-            u.username, u.description
-        ))))
+        if let Ok(u) = user {
+            Ok(Either::Right(RawHtml(format!(
+                r#"
+    <!DOCTYPE html>
+    <html>
+        <head>
+            <title>{}</title>
+        </head>
+        <body>
+            {}
+        </body>
+    </html>
+                                     "#,
+                u.username, u.description
+            ))))
+        } else {
+            // unable to parse the user, so this situation is rare.
+            // further investigation would be required.
+            Err(Error::NotFound)
+        }
     } else {
-        // unable to parse the user, so this situation is rare.
-        // further investigation would be required.
-        Err(Error::NotFound)
-    }
+        Ok(Either::Left(Redirect::to(format!(
+            "/auth.html?redirectTo=members/{}",
+            id
+        ))))
+    } 
 }
 
-// dynamically generated HTML that serves as an admin console
-#[get("/admin.html")]
-pub async fn admin_page(
+// dynamically generated HTML that serves as settings and admin page for admins 
+#[get("/settings.html")]
+pub async fn settings_page(
     mut db: Connection<Chat>,
     jar: &CookieJar<'_>,
 ) -> Result<Either<Redirect, RawHtml<String>>, Error> {
-    if !is_admin!(db, jar) {
-        return Err(Error::NotFound);
-    }
+    let token = db_get!(token: jar);
 
-    // make the header before we insert columns using sql
-    let mut html = String::from(
-        r#"
-<!DOCTYPE html>
-<html>
-    <head>
-        <title>Administrative Console</title>
-        <script src="bcrypt.min.js"></script>
-    </head>
-    <body>
-        <noscript><p>Enter the <b>hashed password</b>into the password fields as JS is disabled.</p></noscript>
-        <table id="userTable">
-            <tr>
-                <th>Delete?</th>
-                <th>Username</th>
-                <th>Color Hex</th>
-                <th>Password</th>
-                <th>Salt</th>
-                <th>Status</th>
-                <th>Description</th>
-            </tr>
-                                          "#,
-    );
+    if let Some(token_value) = token {
+        // we don't use macros because we need the id from the token
+        let query = sqlx::query!(
+            "SELECT user_id AS value FROM token WHERE token = ?",
+            token_value
+        )
+        .fetch_one(&mut *db)
+        .await;
 
-    // now lets add the actual rows
-    let rows = sqlx::query!("SELECT id, username, color, status, description FROM user")
-        .fetch_all(&mut *db)
-        .await?;
+        if let Ok(user_id) = query{
+            let user_query = sqlx::query!(
+                "SELECT username, color, status, description FROM user WHERE id = ?",
+                user_id.value
+            )
+            .fetch_one(&mut *db)
+            .await;
 
-    for user in rows {
-        html.push_str(&format!(
-            r##"
-<tr>
-    <td><button id="{0}" onclick="deleteUser({0})">Delete</button></td>
-    <td><input placeholder="{1}"></input></td>
-    <td><input placeholder="{2:x}" type="color" value="#{2:x}"></input></td>
-    <td><input placeholder="password" type="password"></input></td>
-    <td><input placeholder="salt"></input></td>
-    <td><input placeholder="{3}"></input></td>
-    <td>
-        <input placeholder="{4}" value="{4}" size="40"></input>
-        <button onclick="clearDescription({0})">Clear?</button>
-    </td>
-</tr>
-            "##,
-            user.id, user.username, user.color, user.status, user.description
-        ));
-    }
+            // entire if to check if they're not admin, this is irrelevant if they are
+            if let Ok(user_info) = user_query {
+                if user_info.status > 0 {
+                    let html = String::from(format!(r##"
+    <!DOCTYPE html>
+    <html>
+        <head>
+            <title>Settings</title>
+            <link rel="stylesheet" href="auth.css">
+        </head>
+        <body>
+            <h1>Do stuff!</h1>
+            <p>Hello {}</p><br>
+            <p>ID: <p id="userid">{}</p></p>
+            <p>Status: {}</p>
+            <input type="color" id="color" name="color" value="#{3:x}" placeholder="#{3:x}" />
+            <label for="color" value="{}" placeholder="{3}">Color</label><br><br>
+            <input id="password" type="password" placeholder="Passcode"><br><br>
+            <textarea id="description" placeholder="{}" rows="20" cols="60">{4}</textarea><br><br>
+            <button onclick="update()" type="reset">Update</button>
+            <button onclick="deleteUser()" type="rest">Delete</button>
+            <script src="bcrypt.min.js"></script>
+            <script src="settings.js"></script>
+            <noscript>JavaScript is required for the client-side bcrypt hash and color picker.</noscript>
+        </body>
+    </html>
+                    "##,
+                    user_info.username,
+                    user_id.value,
+                    UserStatus::from_int_unchecked(user_info.status.abs() as u8),
+                    user_info.color,
+                    user_info.description,
+                    ));
+                    return Ok(Either::Right(RawHtml(html)));
+                } 
+            } 
 
-    // add one extra row in case admin wants to make new user
-    // browser thinks color and password is for logging in, so turn autocomplete off there
-    html.push_str(
-        r##"
-<tr>
-    <td><button onclick="createUser()">Create</button></td>
-    <td><input placeholder="name" id="name"></input></td>
-    <td><input placeholder="color" id="color" name="color" autocomplete="off" type="color" value="#ffffff"></input></td>
-    <td><input placeholder="password" id="password" type="password" name="password" autocomplete="off"></input></td>
-    <noscript><td><input placeholder="salt"></input></td></noscript>
-    <td><input placeholder="status" id="status"></input></td>
-    <td><input placeholder="description" size="40" id="description"></input></td>
-</tr>
+            // for admins, we do dynamic html generation
 
-<button onclick="update()">Update</button>
+            // make the header before we insert columns using sql
+            let mut html = String::from(
+                r#"
+    <!DOCTYPE html>
+    <html>
+        <head>
+            <title>Settings</title>
+            <script src="bcrypt.min.js"></script>
+        </head>
+        <body>
+            <noscript><p>Enter the <b>hashed password</b>into the password fields as JS is disabled.</p></noscript>
+            <button onclick="update()">Update</button>
+            <table id="userTable">
+                <tr>
+                    <th>Delete?</th>
+                    <th>Username</th>
+                    <th>Color</th>
+                    <th>Password</th>
+                    <th>Salt</th>
+                    <th>Status</th>
+                    <th>Description</th>
+                </tr>
+                                              "#
+            );
 
-</table>
-</body>
-<script src="admin.js"></script>
-</html>
-    "##,
-    );
 
-    Ok(Either::Right(RawHtml(html)))
+            let mut dropdown_html = String::from(r#"
+    <label for="usersForDesc">Choose a user:</label>
+
+    <select name="usersForDesc" id="usersForDesc">
+            "#);
+
+            // now lets add the actual rows
+            let rows = sqlx::query!("SELECT id, username, color, status, description FROM user")
+                .fetch_all(&mut *db)
+                .await?;
+
+            for user in &rows {
+                html.push_str(&format!(
+                    r##"
+    <tr>
+        <td><button id="{0}" onclick="deleteUser({0})">Delete</button></td>
+        <td><input placeholder="{1}"></input></td>
+        <td><input placeholder="{2:x}" type="color" value="#{2:x}"></input></td>
+        <td><input placeholder="password" type="password"></input></td>
+        <td><input placeholder="salt"></input></td>
+        <td><input placeholder="{3}"></input></td>
+        <td>
+            <input placeholder="{4}" value="{4}" size="40"></input>
+            <button onclick="clearDescription({0})">Clear?</button>
+        </td>
+    </tr>
+                    "##,
+                    user.id, user.username, user.color, user.status, escape_html!(&user.description)
+                ));
+
+                dropdown_html.push_str(&format!(
+                        r##"
+    <option value="{0}" id="{1}">{0}</option>
+                        "##, user.username, user.id)
+                );
+
+
+            }
+
+            // add one extra row in case admin wants to make new user
+            // browser thinks color and password is for logging in, so turn autocomplete off there
+            
+            // first description for value for bigDescription
+
+            if let Some(one) = rows.first() {
+                html.push_str(&format!(
+                    r##"
+        <tr>
+            <td><button onclick="createUser()">Create</button></td>
+            <td><input placeholder="name" id="name"></input></td>
+            <td><input placeholder="color" id="color" name="color" autocomplete="off" type="color" value="#ffffff"></input></td>
+            <td><input placeholder="password" id="password" type="password" name="password" autocomplete="off"></input></td>
+            <noscript><td><input placeholder="salt"></input></td></noscript>
+            <td><input placeholder="status" id="status"></input></td>
+            <td><input placeholder="description" size="40" id="description"></input></td>
+        </tr>
+        </table>
+
+        <br><textarea id="bigDescription" placeholder="{0}"
+        rows="20" cols="60">{}</textarea><br><br>{}
+
+        </body>
+        <script src="adminsettings.js"></script>
+        </html>
+                "##, escape_html!(&one.description), dropdown_html,
+                ));
+            } 
+
+            Ok(Either::Right(RawHtml(html)))
+        } else {
+            return Ok(Either::Left(Redirect::to(uri!(
+                "/auth.html?redirectTo=settings.html"
+            ))));
+        }
+    } else {
+        Ok(Either::Left(Redirect::to(uri!(
+            "/auth.html?redirectTo=settings.html"
+        ))))
+    } 
 }
 
-// this page isn't meant for websites to access.. auth.html will be replaced by logout.html if you
-// are logged in.
-#[get("/logout.html")]
-pub async fn logout_page() -> JsonResult {
-    Err(Error::NotFound)
-}
 
 // if logged in, return logout.html
 #[get("/auth.html")]

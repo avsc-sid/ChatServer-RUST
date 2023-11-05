@@ -10,7 +10,7 @@ pub type JsonResult = Result<Value, Error>;
 create_enums! {
     AuthRequests: [0 => RequestSalt, 1 => GenerateToken, 2 => Register, 3 => Logout],
     ChatRequests: [0 => RelayedMessage, 1 => LoadMoreMessages],
-    AdminRequests: [0 => Update, 1 => Create, 2 => Delete],
+    AdminRequests: [0 => Update, 1 => Delete, 2 => Create],
 
     // admins have a negative status
     UserStatus: [0 => Leader, 1 => Deputy, 2 => Healer, 3 => Mediator, 4 => SeniorWarrior, 5 => Warrior, 6 => Apprentice, 7 => Kit]
@@ -144,6 +144,8 @@ pub struct Config {
     pub chat_channel_capacity: usize,
     pub allow_user_creation: bool,
     pub domain: String,
+    pub read_timeout: Option<u32>,
+    pub git_url: String,
 }
 
 impl Config {
@@ -154,6 +156,8 @@ impl Config {
             chat_channel_capacity: dotenv_get!("CHAT_CHANNEL_CAPACITY", usize),
             allow_user_creation: dotenv_get!("ALLOW_USER_CREATION", bool),
             domain: dotenv_get!("DOMAIN"),
+            read_timeout: Some(dotenv_get!("READ_TIMEOUT").parse::<u32>().unwrap()),
+            git_url: dotenv_get!("GIT_URL"),
         }
     }
 

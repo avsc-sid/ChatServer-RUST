@@ -26,6 +26,7 @@ pub fn u8_to_hex_string(b: &u8) -> [char; 2] {
     [upper, lower]
 }
 
+
 pub fn sanitize_html(html: &String) -> String {
      // this algorithm right now is very basic.. it closes open html
      let mut open_html = false;
@@ -55,6 +56,18 @@ pub fn sanitize_html(html: &String) -> String {
     } 
     html.to_string()
 } 
+
+#[macro_export]
+macro_rules! escape_html {
+    ($html:expr) => {{
+        $html
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&apos;")
+        
+    }};
+}
 
 #[macro_export]
 macro_rules! create_enums {
@@ -156,6 +169,44 @@ macro_rules! db_exists {
     }};
 }
 
+#[macro_export]
+macro_rules! db_get {
+    (token: $jar:expr) => {{
+        let token = $jar.get_private("token");
+
+        if token.is_none() {
+            None
+        } else {
+            let token= token.unwrap();
+            let token_value = token.value().to_string();
+            Some(token_value)
+        } 
+    }};
+    (id: $token:expr, $db:expr) => {{
+        let query = sqlx::query!("SELECT user_id AS value FROM token WHERE token = ?;", $token)
+            .fetch_one(&mut *$db)
+            .await;
+
+        if let Ok(id) = query {
+            Some(id.value)
+        } else {
+            None
+        } 
+    }};
+    (name: $token:expr, $db:expr) => {{
+        let id = db_get!(id: $token, $db);
+        let query = sqlx::query!("SELECT username AS value FROM user WHERE id = ?;", id)
+            .fetch_one(&mut *$db)
+            .await;
+
+        if let Ok(name) = query {
+            Some(name.value)
+        } else {
+            None
+        } 
+    }};
+} 
+
 // this macro simplifies the process of sending one page over another based on authorization
 // status.
 #[macro_export]
@@ -227,3 +278,4 @@ macro_rules! is_too_light {
         0.2126 * (r as f32) + 0.7152 * (g as f32) + 0.0722 * (b as f32) < 40.0
     }};
 }
+

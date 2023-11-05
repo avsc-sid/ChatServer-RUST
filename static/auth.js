@@ -9,7 +9,7 @@ const Request = {
 
 const COOKIE_EXPIRE = 2592000; // 30 days
 const HASH_ITERATIONS = 10; // bcrypt will encode each hash saying it should iterate 10 times.
-var passWrongTimes = 0;
+var runs = 0;
 var bcrypt = dcodeIO.bcrypt;
 
 // this function logs you out
@@ -24,7 +24,7 @@ function requestToken() {
 	const password = document.getElementById("password");
 	const failed = document.getElementById("failed");
 			
-	if (passWrongTimes > 5) {
+	if (runs > 5) {
 		failed.textContent = "You have tried to login too many times!";
 		return;
 	}
@@ -41,7 +41,7 @@ function requestToken() {
 			salt = data["salt"];
 			// if there is no salt, quit
 			if (!salt) {
-				failed.textContent = `Incorrect username or password (${++passWrongTimes})`;
+				failed.textContent = `Unauthorized or invalid credentials (${++runs})`;
 				return;
 			}
 
@@ -59,7 +59,7 @@ function requestToken() {
 								
 					// if there is no token, quit
 					if (!token) {
-						failed.textContent = `Incorrect username or password (${++passWrongTimes})`;
+						failed.textContent = `Incorrect username or password (${++runs})`;
 						return;
 					}
 
@@ -90,8 +90,14 @@ function register() {
 		"color" : Number('0x' + color.value.substring(1)),
 		"description" : `I'm ${realname.value}. ${description.value}`,
 		"salt" : salt
-	})}` });
-	let elem = document.createElement("h1");
-	elem.innerHTML = "If approved, you can login within 24 hours. Go <a href=\"/\">home</a>";
-	document.body.appendChild(elem);
+	})}` })
+		.then((res) => {
+		if (res.status == 403) {	
+			alert("Failed: The server doesn't like you.")
+		} else {
+			alert("Wait a day for approval.");
+			location.href = "/";
+		} 
+
+	});
 } 

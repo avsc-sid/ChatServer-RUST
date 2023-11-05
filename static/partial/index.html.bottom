@@ -1,35 +1,6 @@
-<!doctype html>
-
-<html lang="en">
-	<head>
-		<title>SkyClan</title>
-		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width,initial-scale=1">
-		<meta name="description" content="Idots, untie!">
-		<meta name="theme-color" content="#136ff9">
-		<meta property="og:image" content="haus.jpg">
-		<meta property="og:image:type" content="image/jpeg">
-		<meta property="og:image:width" content="378">
-		<meta property="og:image:height" content="504">
-
-		<link rel="icon" type="image/gif" href="logo.gif">
-		<link rel="stylesheet" type="text/css" href="home.css">
-
-	</head>
-	<body>
-		<header>
-			<h1>SkyClan</h1>
-			<p>
-				<a href="members.html">members</a> | 
-				<a href="chat.html">chat</a> | 
-				<a href="auth.html">login</a> | 
-				<a href="register.html">register</a> |
-				<a href="admin.html">admin</a> |
-				<a href="https://git.skyclan.us.to">git</a>
 			</p>
 		</header>
 		<article>
-			<p><b>TIP:</b> If this website is down, check back in an hour!</p>
 			<img style="float: left; border-radius: 4px; margin: 12px" src="logo.jpg" alt="skyclan logo" width=72>
 			<h2 id="what">What?</h2>
 			<p><b>SkyClan</b> is an eccentric nerd cult run by our glorious leader <b>Spikestar</b>.

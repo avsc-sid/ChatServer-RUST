@@ -10,14 +10,23 @@ const Table = {
 
 const Request = {
 	UPDATE : 0,
-	CREATE : 1,
-	DELETE : 2
+	DELETE : 1,
+	CREATE : 2
 } 
 
 const HASH_ITERATIONS = 10;
 
 var bcrypt = dcodeIO.bcrypt;
 let userTable = document.getElementById("userTable");
+let bigDescription = document.getElementById("bigDescription");
+let usersForDesc = document.getElementById("usersForDesc");
+
+// for createUser()
+let name = document.getElementById("name"); // username
+let color = document.getElementById("color"); // color of username
+let password = document.getElementById("password"); // password to be hashed
+let userStatus = document.getElementById("status"); // status
+let description = document.getElementById("description"); // their description
 
 // hide the salt column using js cuz noscript is weird
 for (var i = 0; i < userTable.rows.length - 1; i++) {
@@ -60,7 +69,8 @@ async function update() {
 			user["status"] = parseInt(value);
 		} 
 
-		if ((value  = userTable.rows[i].cells[Table.DESCRIPTION].firstChild.value) != "") {
+		if ((value  = userTable.rows[i].cells[Table.DESCRIPTION].children[0].value) != "" && value != 
+						userTable.rows[i].cells[Table.DESCRIPTION].children[0].placeholder) {
 			editedAnything = true;
 			user["description"] = value;
 		} 
@@ -68,51 +78,69 @@ async function update() {
 		data[id] = user;
 	} 
 
+	if (bigDescription && bigDescription.value && bigDescription.value != bigDescription.placeholder) {
+		data[usersForDesc.options[usersForDesc.selectedIndex].id]["description"] = bigDescription.value;
+		editedAnything = true;
+	} 
+
 	if (!editedAnything) {
 		return;
 	} 
 
-	await fetch("/admin", { method: "POST", body: Request.UPDATE + JSON.stringify(data)});
+	await fetch("/settings", { method: "POST", body: Request.UPDATE + JSON.stringify(data)});
 	location.reload();
 } 
 
 async function deleteUser(id) {
-	await fetch("/admin", { method: "POST", body: `${Request.DELETE}${id}` });
+	await fetch("/settings", { method: "POST", body: `${Request.DELETE}${id}` });
 	location.reload();
 } 
 
 async function createUser() {
-	let name = document.getElementById("name"); // username
-	let color = document.getElementById("color"); // color of username
-	let password = document.getElementById("password"); // password to be hashed
-	let userStatus = document.getElementById("status"); // status
-	let description = document.getElementById("description"); // their description
 	let salt = bcrypt.genSaltSync(HASH_ITERATIONS); // generate the salt
 
-	if (isNaN(color.value) || isNaN(userStatus.value)) {
+	intColor = parseInt("0x" + (color.value.charAt(0) == '#' ? color.value.substring(1) : color.value));
+
+	if (!name.value || isNaN(intColor) || isNaN(userStatus.value)) {
 		console.log("invalid");
 		return;
 	} 
 
 	// hash the password
-	let hashedPassword = bcrypt.hashSync(password.value, salt);
+	let hashedPassword = bcrypt.hashSync(password.value ? password.value : "default", salt);
 
-	// send prefix over as username, server will handle it
-	await fetch("/admin", { method: "POST", body: `${Request.CREATE}${JSON.stringify({
+	await fetch("/settings", { method: "POST", body: Request.CREATE + JSON.stringify({
 		"username" : name.value, 
 		"password" : hashedPassword,
-		"color" : parseInt(color.value),
+		"color" : intColor,
 		"description" : description.value,
 		"status" : parseInt(userStatus.value),
 		"salt" : salt
-	})}` });
+	}) });
 	location.reload();
 }
 
-function clearDescription(id) {
+function clearDescription(iden) {
 	for (var i = 1; i < userTable.rows.length - 1; i++) {
-		if (userTable.rows[i].children[DELETE_BUTTON].firstChild.id == id) {
-			userTable.rows[i].children[DESCRIPTION].firstChild.value = "";
+		if (userTable.rows[i].children[Table.DELETE_BUTTON].firstChild.id == iden) {
+			userTable.rows[i].children[Table.DESCRIPTION].children[0].value = "";
+		} 
+	} 
+
+	// also clear bigDescription in case
+	bigDescription.value = "";
+} 
+
+usersForDesc.onchange = function (event) {
+	updateBigDesc(event.target.options[event.target.selectedIndex].id);
+};
+function updateBigDesc(iden) {
+	//TODO: what
+	for (var i = 1; i < userTable.rows.length - 1; i++) {
+		if (userTable.rows[i].children[Table.DELETE_BUTTON].firstChild.id == iden) {
+
+			bigDescription.value = userTable.rows[i].children[Table.DESCRIPTION].children[0].placeholder;
+			bigDescription.placeholder = bigDescription.value;
 		} 
 	} 
 } 

@@ -72,8 +72,8 @@ function messageToHTML(message) {
 ${new Date(message["timestamp"] * 1000).toLocaleTimeString()}
 </button> 
 <span class="author" style="color: ${toColor(message["authorColor"])}" data="${message["authorId"]}">
-${message["authorName"]}
-</span>: `
+${message["authorName"]}:
+</span>`
 
 	if (message["repliedTo"]) {
 		messageElement.innerHTML += `<i>replied to ${message["repliedTo"]}</i> `;

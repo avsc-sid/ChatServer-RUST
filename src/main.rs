@@ -18,6 +18,7 @@ use rocket::{
     serde::json::serde_json::{self, json},
     tokio::{
         select,
+        fs::read,
         sync::broadcast::{self, error::RecvError, Sender},
     },
     Shutdown, State,
@@ -42,15 +43,17 @@ async fn main() -> Result<(), RocketError> {
         .mount(
             "/",
             routes![
-                admin,
-                admin_page,
                 auth,
                 auth_page,
                 each_members_page,
+                index_page,
                 logout_page,
                 members_page,
+                partial_file,
                 register_page,
                 send_chat,
+                settings,
+                settings_page,
                 websocket,
             ],
         )

@@ -4,9 +4,12 @@ this is the full stack code for skychat, codename `collo`
 
 ## Features 
 1. members page
-2. built in chat with automatic message loading
+2. built in chat 
+- automatic message loading
+- reply to other people
+- partially works without javascript
 3. login and register (with admin approval system!)
-4. admin console
+4. dynamically generated settings
 5. strong client side password hashing + rehashed on server!
 
 ## Todo 
@@ -17,13 +20,26 @@ this is the full stack code for skychat, codename `collo`
 6. remove bcrypt.js to fully be in public domain (wasm, maybe)
 
 ## Bugs
-1. sanitize html
-2. " in member name
-3. futex bug
-4. loadmoremessages doesn't do date thingy
+1. sanitize html (CRITICAL) like " in member name
+2. futex bug (is it actually resolved?)
+3. loadmoremessages doesn't do date thingy
+4. parseint error & funny requests should handle correctly
+5. concise the code a bit like db_get macro
+6. generate secret on first run
 
 ## Install
-This has been configured to work pretty well even if it is hosted on a relative path, but just `cargo run -r` will get the job done. This is used with nginx.
+First, `cp .env.example .env` and edit the variables. 
+Upgrade toolchain to nightly, install sqlx-cli, and run the following:
+```sh
+sqlx database create
+sqlx migrate run
+```
+
+Now, compile and run the executable. You can navigate, either using curl or a web browser, to /auth.html and use one of the following default users:
+"spikestar","hey"
+"leafshade","hey"
+
+CHANGE THE PASSWORD BEFORE DEPLOYING IN PRODUCTION.
 
 ## Note
 this is very specific for skyclan's purposes and it is highly unlikely you will ever use this. but the source code is available.
