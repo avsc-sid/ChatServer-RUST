@@ -5,9 +5,9 @@ const Messages = {
 };
 
 // dynamically assign the websocket url
-const websocketUrl = ((window.location.protocol === "https:") ? "wss://" :
-        "ws://") +
-    window.location.host + "/chat/ws";
+const websocketUrl = (window.location.protocol === "https:" ? "wss://" :
+        "ws://" +
+    window.location.host + "/chat/ws");
 
 let socket = new WebSocket(websocketUrl);
 let messages = document.getElementById(
@@ -72,14 +72,13 @@ function messageToHTML(message) {
 ${new Date(message["timestamp"] * 1000).toLocaleTimeString()}
 </button> 
 <span class="author" style="color: ${toColor(message["authorColor"])}" data="${message["authorId"]}">
-${message["authorName"]}:
-</span>`
+${message["authorName"]}</span>`
 
 	if (message["repliedTo"]) {
 		messageElement.innerHTML += `<i>replied to ${message["repliedTo"]}</i> `;
 	} 
 
-	messageElement.innerHTML += `${message["content"]}`;
+	messageElement.innerHTML += `: ${message["content"]}`;
 
     return messageElement;
 }

@@ -58,9 +58,12 @@ pub async fn auth(
 
     match AuthRequests::from(data) {
         AuthRequests::RequestSalt => {
-            let values = sqlx::query!("SELECT salt, status FROM user WHERE username = ?;", auth) // first char has already been removed, all chars afterwards will be the username
-                .fetch_optional(&mut *db)
-                .await?;
+            let values = sqlx::query!(
+                "SELECT salt, status FROM user WHERE username = ?;", 
+                auth,
+            ) 
+            .fetch_optional(&mut *db)
+            .await?;
 
             if let Some(record) = values {
                 let salt = record.salt;
@@ -83,7 +86,7 @@ pub async fn auth(
             // will compare received details with details stored in database
             let values = sqlx::query!(
                 "SELECT password, id, status FROM user WHERE username = ?;",
-                json_data.username
+                json_data.username,
             )
             .fetch_optional(&mut *db)
             .await?;
@@ -123,10 +126,9 @@ pub async fn auth(
                 };
 
                 sqlx::query!(
-                    "INSERT INTO token
-                VALUES (?, ?, unixepoch())",
+                    "INSERT INTO token VALUES (?, ?, unixepoch())",
                     token,
-                    id
+                    id,
                 )
                 .execute(&mut *db)
                 .await?;
@@ -175,7 +177,7 @@ pub async fn auth(
                 hashed_password,
                 user.salt,
                 UserStatus::None as u8,
-                user.description
+                user.description,
             )
             .execute(&mut *db)
             .await?;
@@ -206,7 +208,10 @@ pub async fn settings(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut data: S
         let self_admin = is_admin!(db, jar);
         let request = data.remove(0);
 
-        let query = sqlx::query!("SELECT user_id AS value FROM token WHERE token = ?", token_value)
+        let query = sqlx::query!(
+            "SELECT user_id AS value FROM token WHERE token = ?", 
+            token_value,
+        )
         .fetch_one(&mut *db)
         .await;
 
@@ -228,25 +233,37 @@ pub async fn settings(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut data: S
 
                                 if let Some(v) = value.get("username") {
                                     if let Some(s) = v.as_str() {
-                                        sqlx::query!("UPDATE user SET username = ? WHERE id = ?", s, user_id)
-                                            .execute(&mut *db)
-                                            .await?;
+                                        sqlx::query!(
+                                            "UPDATE user SET username = ? WHERE id = ?", 
+                                            s, 
+                                            user_id,
+                                        )
+                                        .execute(&mut *db)
+                                        .await?;
                                     }
                                 }
 
                                 if let Some(v) = value.get("color") {
                                     if let Some(s) = v.as_i64() {
-                                        sqlx::query!("UPDATE user SET color = ? WHERE id = ?", s, user_id)
-                                            .execute(&mut *db)
-                                            .await?;
+                                        sqlx::query!(
+                                            "UPDATE user SET color = ? WHERE id = ?", 
+                                            s, 
+                                            user_id,
+                                        )
+                                        .execute(&mut *db)
+                                        .await?;
                                     }
                                 }
 
                                 if let Some(v) = value.get("status") {
                                     if let Some(s) = v.as_i64() {
-                                        sqlx::query!("UPDATE user SET status = ? WHERE id = ?", s, user_id)
-                                            .execute(&mut *db)
-                                            .await?;
+                                        sqlx::query!(
+                                            "UPDATE user SET status = ? WHERE id = ?", 
+                                            s, 
+                                            user_id,
+                                        )
+                                        .execute(&mut *db)
+                                        .await?;
                                     }
                                 }
 
@@ -255,7 +272,7 @@ pub async fn settings(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut data: S
                                         sqlx::query!(
                                             "UPDATE user SET description = ? WHERE id = ?",
                                             s,
-                                            user_id
+                                            user_id,
                                         )
                                         .execute(&mut *db)
                                         .await?;
@@ -269,7 +286,7 @@ pub async fn settings(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut data: S
                                                 "UPDATE user SET password = ?, salt = ? WHERE id = ?",
                                                 hashed_pswd,
                                                 salt,
-                                                user_id
+                                                user_id,
                                             )
                                             .execute(&mut *db)
                                             .await?;
@@ -292,13 +309,14 @@ pub async fn settings(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut data: S
                     let hashed_password = Sha512::digest(user.password.as_bytes()).to_vec();
 
                     sqlx::query!(
-                        "INSERT INTO user (username, color, password, salt, status, description) VALUES (?, ?, ?, ?, ?, ?)",
+                        "INSERT INTO user (username, color, password, salt, status, description)
+                            VALUES (?, ?, ?, ?, ?, ?)",
                         user.username,
                         user.color,
                         hashed_password,
                         user.salt,
                         user.status,
-                        user.description
+                        user.description,
                     )
                     .execute(&mut *db)
                     .await?;
@@ -310,13 +328,19 @@ pub async fn settings(mut db: Connection<Chat>, jar: &CookieJar<'_>, mut data: S
                     let id: u32 = data.parse().unwrap(); // user id
                     if let Some(token_value) = db_get!(id: token, db) {
                         if is_admin!(db, jar) || token_value as u32 == id {
-                            sqlx::query!("DELETE FROM user WHERE id = ?", id)
-                                .execute(&mut *db)
-                                .await?;
+                            sqlx::query!(
+                                "DELETE FROM user WHERE id = ?", 
+                                id,
+                            )
+                            .execute(&mut *db)
+                            .await?;
 
-                            sqlx::query!("DELETE FROM token WHERE user_id = ?", id)
-                                .execute(&mut *db)
-                                .await?;
+                            sqlx::query!(
+                                "DELETE FROM token WHERE user_id = ?", 
+                                id,
+                            )
+                            .execute(&mut *db)
+                            .await?;
 
                             Ok(json!({
                                 "status": 200
@@ -482,9 +506,12 @@ pub async fn each_members_page(
         }
 
         // start rendering html
-        let user = sqlx::query!("SELECT username, description FROM user WHERE id = ?", id)
-            .fetch_one(&mut *db)
-            .await;
+        let user = sqlx::query!(
+            "SELECT username, description FROM user WHERE id = ?", 
+            id,
+        )
+        .fetch_one(&mut *db)
+        .await;
 
         if let Ok(u) = user {
             Ok(Either::Right(RawHtml(format!(
@@ -526,7 +553,7 @@ pub async fn settings_page(
         // we don't use macros because we need the id from the token
         let query = sqlx::query!(
             "SELECT user_id AS value FROM token WHERE token = ?",
-            token_value
+            token_value,
         )
         .fetch_one(&mut *db)
         .await;
@@ -534,7 +561,7 @@ pub async fn settings_page(
         if let Ok(user_id) = query{
             let user_query = sqlx::query!(
                 "SELECT username, color, status, description FROM user WHERE id = ?",
-                user_id.value
+                user_id.value,
             )
             .fetch_one(&mut *db)
             .await;
@@ -756,7 +783,7 @@ pub async fn send_chat(
     for message in rows {
         let user = sqlx::query!(
             "SELECT username, color FROM user WHERE id = ?",
-            message.author
+            message.author,
         )
         .fetch_one(&mut *db)
         .await;
@@ -817,58 +844,60 @@ pub async fn websocket(
     } else {
         return Err(Error::NotFound);
     }
+    let id_query = sqlx::query!(
+        "SELECT user_id AS value FROM token WHERE token = ?;",
+        token_value,
+    )
+    .fetch_optional(&mut *db)
+    .await;
 
-    // transmission and receiving messages
-    let mut rx = queue.subscribe();
-    let tx = Arc::clone(queue);
-
-    Ok({
-        ws::Stream! { ws =>
-            let mut ws = ws;
-
-            loop {
-                select! {
-                    // reading client's message
-                    msg = ws.next() => match msg {
-                        Some(Ok(message)) => match message {
-                            // removed first char from t, will be able to deserialize json later
-                            Text(mut t) => match ChatRequests::from(t.remove(0)) {
-                                ChatRequests::RelayedMessage => {
-                                    if let Ok(mut m) = serde_json::from_str::<Message>(t.as_str()) {
-                                        // query here before broadcasting
-                                        let user_id = sqlx::query!(
-                                            "SELECT user_id FROM token WHERE token = ?;",
-                                            token_value,
-                                        )
-                                        .fetch_optional(&mut *db)
-                                        .await;
+    if let Ok(Some(user_id)) = id_query {
+        // transmission and receiving messages
+        let mut rx = queue.subscribe();
+        let tx = Arc::clone(queue);
 
 
-                                        if let Ok(Some(u)) = user_id {
-                                            let user_info = sqlx::query!(
-                                                "SELECT username, color FROM user WHERE id = ?;",
-                                                u.user_id
+        Ok({
+            ws::Stream! { ws =>
+                let mut ws = ws;
+
+                loop {
+                    select! {
+                        // reading client's message
+                        msg = ws.next() => match msg {
+                            Some(Ok(message)) => match message {
+                                // removed first char from t, will be able to deserialize json later
+                                Text(mut t) => match ChatRequests::from(t.remove(0)) {
+                                    ChatRequests::RelayedMessage => {
+                                        if let Ok(mut m) = serde_json::from_str::<Message>(t.as_str()) {
+                                            // query here before broadcasting
+                                            m.author_id = user_id.value as u32;
+                                            m.timestamp = OffsetDateTime::now_utc().unix_timestamp();
+
+                                            let author_query = sqlx::query!(
+                                                "SELECT username, color FROM user WHERE id = ?",
+                                                m.author_id,
                                             )
                                             .fetch_one(&mut *db)
                                             .await;
 
-                                            if let Ok(u) = user_info {
+                                            if let Ok(u) = author_query {
                                                 m.author_name = u.username;
                                                 m.author_color = u.color as u32;
+                                            } else {
+                                                m.author_name = String::from("(deleted)");
+                                                m.author_color = 0xffffff;
                                             }
-
-                                            m.author_id = u.user_id as u32;
-                                            m.timestamp = OffsetDateTime::now_utc().unix_timestamp();
 
                                             m.content = sanitize_html(&m.content);
 
                                             let q = sqlx::query!(
                                                 "INSERT INTO messages (author, timestamp, content, replied_to)
-                                            VALUES (?, ?, ?, ?) RETURNING id",
+                                                VALUES (?, ?, ?, ?) RETURNING id",
                                                 m.author_id,
                                                 m.timestamp,
                                                 m.content,
-                                                m.replied_to
+                                                m.replied_to,
                                             )
                                             .fetch_one(&mut *db)
                                             .await;
@@ -879,78 +908,82 @@ pub async fn websocket(
 
                                             let _ = tx.send(ChatRequestsWithType::RelayedMessage(m));
                                         }
-                                    }
-                                },
-                                ChatRequests::LoadMoreMessages => {
-                                    let id = t.parse::<i64>().unwrap();
+                                    },
+                                    ChatRequests::LoadMoreMessages => {
+                                        let id = t.parse::<i64>().unwrap();
 
-                                    let rows = sqlx::query!(
-                                        "SELECT * FROM messages WHERE id <= ? ORDER BY id DESC LIMIT 50",
-                                        id
-                                    )
-                                    .fetch_all(&mut *db)
-                                    .await.unwrap_or(Vec::new());
-
-                                    let mut messages: Vec<Message> = Vec::new();
-                                    for message in rows {
-                                        let user = sqlx::query!(
-                                            "SELECT username, color FROM user WHERE id = ?",
-                                            message.author
+                                        let rows = sqlx::query!(
+                                            "SELECT * FROM messages WHERE id <= ? ORDER BY id DESC LIMIT 50",
+                                            id,
                                         )
-                                        .fetch_one(&mut *db)
-                                        .await;
+                                        .fetch_all(&mut *db)
+                                        .await.unwrap_or(Vec::new());
 
-                                        let mut serialized_message = Message {
-                                            id: message.id as u32,
-                                            author_id: message.author as u32,
-                                            timestamp: message.timestamp,
-                                            content: message.content,
-                                            replied_to: message.replied_to.map(|id| id as u32),
-                                            author_name: "(deleted)".to_string(),
-                                            author_color: 0xFFFFFF,
-                                        };
+                                        let mut messages: Vec<Message> = Vec::new();
+                                        for message in rows {
+                                            let user = sqlx::query!(
+                                                "SELECT username, color FROM user WHERE id = ?",
+                                                message.author,
+                                            )
+                                            .fetch_one(&mut *db)
+                                            .await;
 
-                                        if let Ok(u) = user {
-                                            serialized_message.author_name = u.username;
-                                            serialized_message.author_color = u.color as u32;
+                                            let mut serialized_message = Message {
+                                                id: message.id as u32,
+                                                author_id: message.author as u32,
+                                                timestamp: message.timestamp,
+                                                content: message.content,
+                                                replied_to: message.replied_to.map(|id| id as u32),
+                                                author_name: "(deleted)".to_string(),
+                                                author_color: 0xFFFFFF,
+                                            };
+
+                                            if let Ok(u) = user {
+                                                serialized_message.author_name = u.username;
+                                                serialized_message.author_color = u.color as u32;
+                                            }
+
+
+                                            messages.push(serialized_message);
                                         }
 
+                                        let _ = tx.send(ChatRequestsWithType::LoadMoreMessages(messages));
+                                    },
+                                    _ => continue
+                                }
+                                Close(_) => break,
+                                _ => continue,
 
-                                        messages.push(serialized_message);
-                                    }
-
-                                    let _ = tx.send(ChatRequestsWithType::LoadMoreMessages(messages));
-                                },
-                                _ => continue
-                            }
-                            Close(_) => break,
-                            _ => continue,
-
+                            },
+                            _ => continue 
                         },
-                        _ => continue 
-                    },
 
-                    // sending messages to each receiver (client)
-                    msg = rx.recv() => match msg {
-                        Ok(ChatRequestsWithType::RelayedMessage(msg)) => {
-                            // convert the json to string and send & handle errors
-                            yield match serde_json::to_string(&msg) {
-                                Ok(s) => format!("{}{}", ChatRequests::RelayedMessage as u8, s).into(),
-                                Err(_) => break,
-                            };
-                        },
-                        Ok(ChatRequestsWithType::LoadMoreMessages(msgs)) => {
-                            yield match serde_json::to_string(&msgs) {
-                                Ok(s) => format!("{}{}", ChatRequests::LoadMoreMessages as u8, s).into(),
-                                Err(_) => break,
+                        // sending messages to each receiver (client)
+                        msg = rx.recv() => match msg {
+                            
+                            Ok(ChatRequestsWithType::RelayedMessage(msg)) => {
+                                // convert the json to string and send & handle errors
+                                yield match serde_json::to_string(&msg) {
+                                    Ok(s) => format!("{}{}", ChatRequests::RelayedMessage as u8, s).into(),
+                                    Err(_) => break,
+                                };
+                            },
+                            Ok(ChatRequestsWithType::LoadMoreMessages(msgs)) => {
+                                yield match serde_json::to_string(&msgs) {
+                                    Ok(s) => format!("{}{}", ChatRequests::LoadMoreMessages as u8, s).into(),
+                                    Err(_) => break,
+                                }
                             }
-                        }
-                        Err(RecvError::Closed) => break,
-                        Err(RecvError::Lagged(_)) => continue,
-                    },
-                    _ = &mut end => break,
-                };
+                            
+                            Err(RecvError::Closed) => break,
+                            Err(RecvError::Lagged(_)) => continue,
+                        },
+                        _ = &mut end => break,
+                    };
+                }
             }
-        }
-    })
+        })
+    } else {
+        Err(Error::Auth)
+    } 
 }
