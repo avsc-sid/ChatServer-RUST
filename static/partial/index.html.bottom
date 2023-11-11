@@ -6,7 +6,12 @@
 			<p><b>SkyClan</b> is an eccentric nerd cult run by our glorious leader <b>Spikestar</b>.</p>
 
 			<p>11-11-2023</p>
-			<p>First Announcement!<br>The bug that was preventing SkyClan's page from loading (something to do with futexes in tokio) looks like it has been temporarily resolved. The site is going to undergo huge changes, as this is just the initial release.<br>We are allowing our users to request emails! Please do not spam.</p>
+			<p>
+				First Announcement!<br>
+				The bug that was preventing SkyClan's page from loading (something to do with futexes in tokio) looks like it has been temporarily resolved. The site is going to undergo huge changes, as this is just the initial release.<br>
+				We are allowing our users to request emails! Please do not spam.<br>
+				<b>New</b> archives.html!
+			</p>
 
 			<img style="float: right; margin: 12px" src="fr.png">
 			<p>There are plenty of SkyClan observers and former members, but they would probably be embarrassed to be mentioned here. Out of respect, I decided to not name them, but <b>you know exactly who you are.</b></p>
