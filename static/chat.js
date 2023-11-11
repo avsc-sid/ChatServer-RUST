@@ -5,8 +5,8 @@ const Messages = {
 };
 
 // dynamically assign the websocket url
-const websocketUrl = (window.location.protocol === "https:" ? "wss://" :
-        "ws://" +
+const websocketUrl = ((window.location.protocol === "https:" ? "wss://" :
+        "ws://") +
     window.location.host + "/chat/ws");
 
 let socket = new WebSocket(websocketUrl);
