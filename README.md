@@ -18,24 +18,21 @@ this is the full stack code for skychat, codename `collo`
 3. invite only
 4. better noscript/outdated js support
 6. remove bcrypt.js to fully be in public domain (wasm, maybe)
+7. actual announcements page
+8. projects page
+9. openstreetmap integration
 
 ## Bugs
-1. sanitize html (CRITICAL) like " in member name
-2. futex bug (is it actually resolved?)
-3. loadmoremessages doesn't do date thingy
+1. an actual sanitize html function
+2. futex bug (from loadmoremessages) temporarily resolved
 4. parseint error & funny requests should handle correctly
 5. concise the code a bit like db_get macro
-6. generate secret on first run
+6. enum split camel case
 
 ## Install
-First, `cp .env.example .env` and edit the variables. 
-Upgrade toolchain to nightly, install sqlx-cli, and run the following:
-```sh
-sqlx database create
-sqlx migrate run
-```
+Refer to `setup.sh`
 
-Now, compile and run the executable. You can navigate, either using curl or a web browser, to /auth.html and use one of the following default users:
+Here are the default users:
 "spikestar","hey"
 "leafshade","hey"
 

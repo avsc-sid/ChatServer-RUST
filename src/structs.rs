@@ -140,6 +140,7 @@ pub struct User {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     pub static_path: String,
+    pub private_path: String,
     pub token_len: usize,
     pub chat_channel_capacity: usize,
     pub allow_user_creation: bool,
@@ -152,6 +153,7 @@ impl Config {
     pub fn init() -> Self {
         Self {
             static_path: dotenv_get!("STATIC_PATH"),
+            private_path: dotenv_get!("PRIVATE_PATH"),
             token_len: dotenv_get!("TOKEN_LEN", usize),
             chat_channel_capacity: dotenv_get!("CHAT_CHANNEL_CAPACITY", usize),
             allow_user_creation: dotenv_get!("ALLOW_USER_CREATION", bool),

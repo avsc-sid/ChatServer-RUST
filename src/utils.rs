@@ -1,3 +1,5 @@
+use crate::escape_html;
+
 pub fn nibble_to_hexchar(b: &u8) -> char {
     match b {
         0 => '0',
@@ -28,33 +30,7 @@ pub fn u8_to_hex_string(b: &u8) -> [char; 2] {
 
 
 pub fn sanitize_html(html: &String) -> String {
-     // this algorithm right now is very basic.. it closes open html
-     let mut open_html = false;
- 
-     for c in html.chars() {
-         if c == '<' {
-             if open_html {
-                 return "<i>Invalid opening bracket in HTML.</i>".to_string();
-             } 
- 
-             open_html = true;
-         } 
- 
-         if c == '>' {
-             if !open_html {
-                 return "<i>Invalid closing bracket in HTML.</i>".to_string();
-             } 
- 
-             open_html = false;
-
-         } 
-
-    } 
-
-    if open_html {
-        return format!("{}>", html);
-    } 
-    html.to_string()
+    return escape_html!(html);
 } 
 
 #[macro_export]
@@ -65,6 +41,7 @@ macro_rules! escape_html {
         .replace(">", "&gt;")
         .replace("\"", "&quot;")
         .replace("'", "&apos;")
+        .replace("@", "<atsymbol>")
         
     }};
 }

@@ -43,6 +43,27 @@ pub async fn partial_file(_file: &str) -> Status {
     Status::NotFound
 } 
 
+#[get("/private/<file>")]
+pub async fn private_pages(
+    mut db: Connection<Chat>,
+    config: &State<Config>,
+    jar: &CookieJar<'_>,
+    file: &str,
+) -> Result<Either<NamedFile, Status>, Error> {
+    let token = db_get!(token: jar);
+    
+    if let Some(token_value) = token {
+        if db_exists!(token: token_value, db) {
+            Ok(Either::Left(NamedFile::open(
+                format!("{}/{}", config.private_path, file)).await?))
+        } else {
+            Ok(Either::Right(Status::NotFound))
+        }
+    } else {
+        Ok(Either::Right(Status::NotFound))
+    } 
+}
+
 #[post("/auth", data = "<auth>")]
 pub async fn auth(
     mut db: Connection<Chat>,

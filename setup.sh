@@ -4,6 +4,7 @@ cargo clean
 cargo install sqlx-cli
 sqlx database create
 sqlx migrate run
+cargo build -r
 echo "Make sure you edit your .env file. Most important to edit:
 
   ROCKET_SECRET_KEY: run \"openssl rand -base64 32\" and set secret key to the command output

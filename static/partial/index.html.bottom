@@ -3,24 +3,10 @@
 		<article>
 			<img style="float: left; border-radius: 4px; margin: 12px" src="logo.jpg" alt="skyclan logo" width=72>
 			<h2 id="what">What?</h2>
-			<p><b>SkyClan</b> is an eccentric nerd cult run by our glorious leader <b>Spikestar</b>.
-			In joining SkyClan, you agree to:</p>
+			<p><b>SkyClan</b> is an eccentric nerd cult run by our glorious leader <b>Spikestar</b>.</p>
 
-			<ul>
-				<li>Become Spikestar's <b>slave</b>.</li>
-				<li>Try to use more FOSS software whenever possible. <i>If not possible, exploit the software.</i></li>
-				<li>Code, CODE, CODE! (We always strive to make the site better the next time somebody looks at it.)</li>
-				<li>Join the revolution.</li>
-				<li>Never beg.</li>
-			</ul>
-
-			<p>In turn, the following is granted:</p>
-
-			<ul>
-				<li>Ownership of Spikestar. (He's <b>your</b> slave!)</li>
-				<li>Irreversible brain damage.</li>
-				<li>Permission to hack the internet.</li>
-			</ul>
+			<p>11-11-2023</p>
+			<p>First Announcement!<br>The bug that was preventing SkyClan's page from loading (something to do with futexes in tokio) looks like it has been temporarily resolved. The site is going to undergo huge changes, as this is just the initial release.<br>We are allowing our users to request emails! Please do not spam.</p>
 
 			<img style="float: right; margin: 12px" src="fr.png">
 			<p>There are plenty of SkyClan observers and former members, but they would probably be embarrassed to be mentioned here. Out of respect, I decided to not name them, but <b>you know exactly who you are.</b></p>

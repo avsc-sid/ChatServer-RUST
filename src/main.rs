@@ -50,6 +50,7 @@ async fn main() -> Result<(), RocketError> {
                 logout_page,
                 members_page,
                 partial_file,
+                private_pages,
                 register_page,
                 send_chat,
                 settings,
