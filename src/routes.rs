@@ -396,8 +396,9 @@ pub async fn index_page(
     if let Ok(mut html) = top_contents {
         if let Some(token_value) = db_get!(token: jar) {
             html.push_str(&format!(r#"
+	<a href="{}">git</a> | 
 	<a href="settings.html">settings</a> |
-	<a href="{}">git</a>
+    <button onclick="logout()">Log Out</button>
                 "#, 
                 config.git_url,
              ));
