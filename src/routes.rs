@@ -116,7 +116,7 @@ pub async fn auth(
                 let (pswd, id, status): (Vec<u8>, _, _) =
                     (record.password, record.id, record.status);
 
-                if status == 0 {
+                if UserStatus::from_int_unchecked(status.abs() as u8) == UserStatus::None {
                     return Err(Error::Auth);
                 }
 
