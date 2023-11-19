@@ -12,12 +12,6 @@ const HASH_ITERATIONS = 10; // bcrypt will encode each hash saying it should ite
 var runs = 0;
 var bcrypt = dcodeIO.bcrypt;
 
-// this function logs you out
-async function logout() {
-	await fetch("/auth", { method: "POST", body: `${Request.LOGOUT}` });
-	window.location.href = "/";
-} 
-
 // this function requests a token and stores it in cookies.
 function requestToken() {
 	const username = document.getElementById("username");
