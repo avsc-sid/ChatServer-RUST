@@ -1,5 +1,3 @@
-use crate::escape_html;
-
 pub fn nibble_to_hexchar(b: &u8) -> char {
     match b {
         0 => '0',
@@ -29,21 +27,21 @@ pub fn u8_to_hex_string(b: &u8) -> [char; 2] {
 }
 
 
-pub fn sanitize_html(html: &String) -> String {
-    return escape_html!(html);
-} 
+pub fn sanitize_html(html: &str) -> String {
+    html.replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+        .replace('@', "<atsymbol>")
+}
 
-#[macro_export]
-macro_rules! escape_html {
-    ($html:expr) => {{
-        $html
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
-        .replace("'", "&apos;")
-        .replace("@", "<atsymbol>")
-        
-    }};
+pub fn is_too_light(color: i64) -> bool {
+        // per ITU-R BT.709
+        let r = (color >> 16) & 0xff;
+        let g = (color >> 8) & 0xff;
+        let b = color & 0xff;
+
+        2126 * r + 7152 * g + 722 * b < 400000
 }
 
 #[macro_export]
@@ -241,18 +239,6 @@ macro_rules! is_admin {
         } else {
             false
         }
-    }};
-}
-
-#[macro_export]
-macro_rules! is_too_light {
-    ($color:expr) => {{
-        // per ITU-R BT.709
-        let r = ($color >> 16) & 0xff;
-        let g = ($color >> 8 ) & 0xff;
-        let b = ($color      ) & 0xff;
-
-        0.2126 * (r as f32) + 0.7152 * (g as f32) + 0.0722 * (b as f32) < 40.0
     }};
 }
 

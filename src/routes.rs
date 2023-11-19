@@ -89,7 +89,7 @@ pub async fn auth(
             if let Some(record) = values {
                 let salt = record.salt;
 
-                if UserStatus::from_int_unchecked(record.status.abs() as u8) != UserStatus::None {
+                if UserStatus::from_int_unchecked(record.status.unsigned_abs() as u8) != UserStatus::None {
                     Ok(json!({
                         "status": 200,
                         "salt": salt
@@ -484,7 +484,7 @@ pub async fn members_page(
                 r#"<a href="members/{:?}" style="color: #{:x}; background-color: #{:x}">{}"#,
                 user.id,
                 user.color,
-                if is_too_light!(user.color) {
+                if is_too_light(user.color) {
                     0xFFFFFF
                 } else {
                     0x24273a
@@ -590,7 +590,7 @@ pub async fn settings_page(
             // entire if to check if they're not admin, this is irrelevant if they are
             if let Ok(user_info) = user_query {
                 if user_info.status > 0 {
-                    let html = String::from(format!(r##"
+                    let html = format!(r##"
     <!DOCTYPE html>
     <html>
         <head>
@@ -616,10 +616,10 @@ pub async fn settings_page(
                     "##,
                     user_info.username,
                     user_id.value,
-                    UserStatus::from_int_unchecked(user_info.status.abs() as u8),
+                    UserStatus::from_int_unchecked(user_info.status.unsigned_abs() as u8),
                     user_info.color,
                     user_info.description,
-                    ));
+                    );
                     return Ok(Either::Right(RawHtml(html)));
                 } 
             } 
@@ -679,7 +679,7 @@ pub async fn settings_page(
         </td>
     </tr>
                     "##,
-                    user.id, user.username, user.color, user.status, escape_html!(&user.description)
+                    user.id, user.username, user.color, user.status, sanitize_html(&user.description)
                 ));
 
                 dropdown_html.push_str(&format!(
@@ -716,7 +716,7 @@ pub async fn settings_page(
         </body>
         <script src="adminsettings.js"></script>
         </html>
-                "##, escape_html!(&one.description), dropdown_html,
+                "##, sanitize_html(&one.description), dropdown_html,
                 ));
             } 
 
@@ -938,7 +938,8 @@ pub async fn websocket(
                                             id,
                                         )
                                         .fetch_all(&mut *db)
-                                        .await.unwrap_or(Vec::new());
+                                        .await
+                                        .unwrap_or(Vec::new());
 
                                         let mut messages: Vec<Message> = Vec::new();
                                         for message in rows {
