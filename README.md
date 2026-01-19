@@ -36,6 +36,3 @@ Here are the default users:
 "leafshade","hey"
 
 CHANGE THE PASSWORD BEFORE DEPLOYING IN PRODUCTION.
-
-## Note
-this is very specific for skyclan's purposes and it is highly unlikely you will ever use this. but the source code is available.
