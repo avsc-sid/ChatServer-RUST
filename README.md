@@ -1,6 +1,5 @@
-# SkyChat backend
-this is the full stack code for skychat, codename `collo`
-[view here](https://skyclan.us.to)
+# ChatServer
+this is the full stack code for ChatServer, an older version of [SkyChatServer](https://github.com/avsc-sid/SkyChatServer-RUST.git)
 
 ## Features 
 1. members page
